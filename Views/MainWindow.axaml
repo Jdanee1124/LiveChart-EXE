@@ -7,9 +7,16 @@
         x:DataType="vm:MainWindowViewModel"
         Icon="/Assets/app.ico"
         Title="科秒-LiveChart — 线缆实时监测系统"
-        Width="1080" Height="700"
-        MinWidth="700" MinHeight="480"
-        Background="#181818">
+        Width="1000" Height="620"
+        MinWidth="900" MinHeight="520"
+        WindowStartupLocation="CenterScreen">
+
+    <Window.Background>
+        <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
+            <GradientStop Offset="0" Color="#15181D"/>
+            <GradientStop Offset="1" Color="#0D0F13"/>
+        </LinearGradientBrush>
+    </Window.Background>
 
     <Window.Resources>
         <converters:SafeDoubleConverter x:Key="SafeDouble"/>
@@ -18,73 +25,78 @@
 
     <Grid RowDefinitions="Auto,Auto,*,Auto">
 
-        <!-- ========== 菜单栏：只做静态外观，不挂任何命令 ========== -->
-        <Grid Grid.Row="0" Background="#1F1F1F" ColumnDefinitions="*,Auto">
-            <Menu Background="Transparent" FontSize="12" VerticalAlignment="Center">
-                <MenuItem Header="文件(F)">
-                    <MenuItem Header="新建"/>
-                    <MenuItem Header="切换"/>
-                    <MenuItem Header="另存"/>
-                    <MenuItem Header="保存"/>
-                </MenuItem>
-
-                <MenuItem Header="视图(V)">
-                    <MenuItem Header="参数配置面板显隐"/>
-                    <MenuItem Header="复位视口"/>
-                    <MenuItem Header="微观聚焦"/>
-                    <MenuItem Header="自动跟随状态"/>
-                    <MenuItem Header="主题">
-                        <MenuItem Header="深色"/>
-                        <MenuItem Header="浅色"/>
+        <!-- ========== 顶部菜单栏：纯静态外观 ========== -->
+        <Border Grid.Row="0" Background="#15181D" BorderBrush="#242A32" BorderThickness="0,0,0,1">
+            <Grid ColumnDefinitions="*,Auto">
+                <Menu Background="Transparent" FontSize="12" Padding="8,1" VerticalAlignment="Center">
+                    <MenuItem Header="文件(F)">
+                        <MenuItem Header="新建"/>
+                        <MenuItem Header="切换"/>
+                        <MenuItem Header="另存"/>
+                        <MenuItem Header="保存"/>
                     </MenuItem>
-                </MenuItem>
 
-                <MenuItem Header="通信(C)">
-                    <MenuItem Header="通信模式选择"/>
-                    <MenuItem Header="启动/停止"/>
-                    <MenuItem Header="刷新串口"/>
-                    <MenuItem Header="IP/端口/波特率设置"/>
-                </MenuItem>
+                    <MenuItem Header="视图(V)">
+                        <MenuItem Header="参数配置面板显隐"/>
+                        <MenuItem Header="复位视口"/>
+                        <MenuItem Header="微观聚焦"/>
+                        <MenuItem Header="自动跟随状态"/>
+                        <MenuItem Header="主题">
+                            <MenuItem Header="深色"/>
+                            <MenuItem Header="浅色"/>
+                        </MenuItem>
+                    </MenuItem>
 
-                <MenuItem Header="数据(D)">
-                    <MenuItem Header="查看今日 CSV"/>
-                    <MenuItem Header="打开存储目录"/>
-                    <MenuItem Header="清空图表"/>
-                    <MenuItem Header="截取图表"/>
-                </MenuItem>
+                    <MenuItem Header="通信(C)">
+                        <MenuItem Header="通信模式选择"/>
+                        <MenuItem Header="启动/停止"/>
+                        <MenuItem Header="刷新串口"/>
+                        <MenuItem Header="IP/端口/波特率设置"/>
+                    </MenuItem>
 
-                <MenuItem Header="登录/登出">
-                    <MenuItem Header="登录"/>
-                    <MenuItem Header="登出"/>
-                </MenuItem>
+                    <MenuItem Header="数据(D)">
+                        <MenuItem Header="查看今日 CSV"/>
+                        <MenuItem Header="打开存储目录"/>
+                        <MenuItem Header="清空图表"/>
+                        <MenuItem Header="截取图表"/>
+                    </MenuItem>
 
-                <MenuItem Header="帮助(H)">
-                    <MenuItem Header="Readme"/>
-                </MenuItem>
-            </Menu>
+                    <MenuItem Header="登录/登出">
+                        <MenuItem Header="登录"/>
+                        <MenuItem Header="登出"/>
+                    </MenuItem>
 
-            <TextBlock Grid.Column="1" Text="✓ 配置已自动保存" Foreground="#777777" FontSize="11"
-                       VerticalAlignment="Center" Margin="0,0,14,0"/>
-        </Grid>
+                    <MenuItem Header="帮助(H)">
+                        <MenuItem Header="Readme"/>
+                    </MenuItem>
+                </Menu>
 
-        <!-- ========== 主工具栏：左侧品牌区 + 右侧通信状态灯，其余视觉隐藏 ========== -->
-        <Border Grid.Row="1" Background="#202020" BorderBrush="#333333" BorderThickness="0,0,0,1" Padding="10,6">
+                <TextBlock Grid.Column="1" Text="✓ 配置已自动保存" Foreground="#6F7A86" FontSize="11"
+                           VerticalAlignment="Center" Margin="0,0,16,0"/>
+            </Grid>
+        </Border>
+
+        <!-- ========== 主工具栏：左侧品牌区 + 右侧状态胶囊 ========== -->
+        <Border Grid.Row="1" Background="#1A1E24" BorderBrush="#252C34" BorderThickness="0,0,0,1" Padding="16,9">
             <Grid ColumnDefinitions="*,Auto" VerticalAlignment="Center">
-                <!-- 左侧品牌区：科秒带名字 LOGO -->
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <Image Source="/Assets/科秒LOGO带名字.png" Height="40" Stretch="Uniform"
-                           VerticalAlignment="Center"/>
+                <StackPanel Orientation="Horizontal" Spacing="14" VerticalAlignment="Center">
+                    <Image Source="/Assets/科秒LOGO带名字.png" Height="38" Stretch="Uniform" VerticalAlignment="Center"/>
+                    <Border Width="1" Height="24" Background="#2A313A" VerticalAlignment="Center"/>
+                    <TextBlock Text="工业线缆实时监测系统" Foreground="#5F6A77" FontSize="11" VerticalAlignment="Center"/>
                 </StackPanel>
 
-                <!-- 右侧：仅保留通信状态灯 -->
-                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
-                    <Ellipse Width="10" Height="10" Fill="{Binding ConnectionBadgeColor}" VerticalAlignment="Center"/>
-                    <TextBlock Text="{Binding ConnectionBadgeText}" Foreground="{Binding ConnectionBadgeColor}"
-                               VerticalAlignment="Center" FontSize="12" FontWeight="SemiBold"/>
-                </StackPanel>
+                <!-- 通信状态胶囊 -->
+                <Border Grid.Column="1" Background="#16231B" BorderBrush="#2B4637" BorderThickness="1"
+                        CornerRadius="12" Padding="11,5" VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
+                        <Ellipse Width="8" Height="8" Fill="{Binding ConnectionBadgeColor}" VerticalAlignment="Center"/>
+                        <TextBlock Text="{Binding ConnectionBadgeText}" Foreground="{Binding ConnectionBadgeColor}"
+                                   VerticalAlignment="Center" FontSize="11" FontWeight="SemiBold"/>
+                    </StackPanel>
+                </Border>
 
-                <!-- 原有工具栏控件整体视觉隐藏：保留绑定与命令，仅不显示 -->
-                <StackPanel IsVisible="False" Orientation="Horizontal">
+                <!-- 原有工具栏控件整体视觉隐藏：保留绑定和命令，不删除；限制为 0 尺寸避免影响布局 -->
+                <StackPanel IsVisible="False" Width="0" Height="0" ClipToBounds="True" Orientation="Horizontal">
                     <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" Margin="0,3,14,3">
                         <TextBlock Text="SHXJ-LiveChart" Foreground="#4FC3F7" FontSize="14" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,2,0"/>
 
@@ -170,152 +182,206 @@
             </Grid>
         </Border>
 
-        <!-- ========== 主内容区：左右互换，左侧参数面板 + 右侧波形图 ========== -->
-        <Grid Grid.Row="2" ColumnDefinitions="320,*">
+        <!-- ========== 主内容区：左侧参数面板 + 右侧波形图 ========== -->
+        <Grid Grid.Row="2" Margin="14,12,14,12" ColumnDefinitions="380,*">
 
-            <!-- 左侧：参数配置面板（默认显示，仅看 UI 效果） -->
-            <Border Grid.Column="0" Background="#1E1E1E" BorderBrush="#333333" BorderThickness="0,0,1,0">
+            <!-- 左侧参数面板 -->
+            <Border Grid.Column="0" Background="#1B1F25" BorderBrush="#2A313A" BorderThickness="1"
+                    CornerRadius="8" Margin="0,0,6,0" ClipToBounds="True">
                 <Grid RowDefinitions="Auto,*">
 
-                    <Border Grid.Row="0" Background="#242424" BorderBrush="#333333" BorderThickness="0,0,0,1" Padding="12,9">
-                        <TextBlock Text="⚙  参数配置" Foreground="#E0E0E0" FontSize="13" FontWeight="SemiBold"/>
+                    <!-- 面板标题 -->
+                    <Border Grid.Row="0" Background="#20252C" BorderBrush="#2A313A" BorderThickness="0,0,0,1" Padding="14,11">
+                        <Grid ColumnDefinitions="Auto,*,Auto" VerticalAlignment="Center">
+                            <Path Data="M3,17V19H9V17H3M3,5V7H13V5H3M13,21V19H21V17H13V15H11V21H13M7,9V11H3V13H7V15H9V9H7M21,13V11H11V13H21M15,9H17V7H21V5H17V3H15V9Z"
+                                  Fill="#4FC3F7" Width="15" Height="15" Stretch="Uniform" VerticalAlignment="Center"/>
+                            <TextBlock Grid.Column="1" Text="参数配置" Foreground="#E6EDF3" FontSize="13" FontWeight="SemiBold"
+                                       VerticalAlignment="Center" Margin="8,0,0,0"/>
+                            <Border Grid.Column="2" Background="#16231B" BorderBrush="#2B4637" BorderThickness="1"
+                                    CornerRadius="8" Padding="7,2" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding ConnectionBadgeText}" Foreground="{Binding ConnectionBadgeColor}"
+                                           FontSize="9.5" FontWeight="SemiBold"/>
+                            </Border>
+                        </Grid>
                     </Border>
 
-                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
-                        <Grid ColumnDefinitions="58,*">
+                    <Grid Grid.Row="1" ColumnDefinitions="78,*">
 
-                            <!-- 左侧图标列：纯静态外观，首个默认高亮 -->
-                            <StackPanel Grid.Column="0" Orientation="Vertical" Spacing="4" Margin="4,8,0,0">
-                                <Button Width="50" Height="62" Padding="0" Background="#2A4661" BorderBrush="#4FC3F7" BorderThickness="1"
-                                        HorizontalContentAlignment="Center" VerticalContentAlignment="Center" ToolTip.Tip="通讯设置">
-                                    <StackPanel Orientation="Vertical" Spacing="2" HorizontalAlignment="Center">
-                                        <TextBlock Text="📡" FontSize="20" HorizontalAlignment="Center"/>
-                                        <TextBlock Text="通讯" FontSize="10" Foreground="#EAF4FC" HorizontalAlignment="Center" TextWrapping="Wrap"/>
+                        <!-- 图标导航列：纯静态，首个默认高亮 -->
+                        <Border Grid.Column="0" Background="#171B21" BorderBrush="#262D36" BorderThickness="0,0,1,0">
+                            <StackPanel Orientation="Vertical" Spacing="6" Margin="0,10,0,0" HorizontalAlignment="Center">
+
+                                <Button Width="64" Height="64" Padding="0" CornerRadius="6"
+                                        Background="#20384A" BorderBrush="#2F6E94" BorderThickness="1"
+                                        HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                                        ToolTip.Tip="通讯设置">
+                                    <StackPanel Orientation="Vertical" Spacing="5" HorizontalAlignment="Center">
+                                        <Path Data="M1,9L2.5,10.5C6.5,6.5 13.5,6.5 17.5,10.5L19,9C14,4 6,4 1,9M5,13L6.5,14.5C9,12 12,12 14.5,14.5L16,13C12.5,9.5 7.5,9.5 5,13M8.5,16.5L10,18C11.5,16.5 13.5,16.5 15,18L16.5,16.5C14,14 10,14 8.5,16.5Z"
+                                              Fill="#4FC3F7" Width="17" Height="17" Stretch="Uniform" HorizontalAlignment="Center"/>
+                                        <TextBlock Text="通讯设置" FontSize="9.5" Foreground="#CDE8F6" TextWrapping="Wrap"
+                                                   TextAlignment="Center" MaxWidth="60" HorizontalAlignment="Center"/>
                                     </StackPanel>
                                 </Button>
 
-                                <Button Width="50" Height="62" Padding="0" Background="Transparent" BorderBrush="#3A3A3A" BorderThickness="1"
-                                        HorizontalContentAlignment="Center" VerticalContentAlignment="Center" ToolTip.Tip="测量与显示">
-                                    <StackPanel Orientation="Vertical" Spacing="2" HorizontalAlignment="Center">
-                                        <TextBlock Text="📏" FontSize="20" HorizontalAlignment="Center"/>
-                                        <TextBlock Text="测量" FontSize="10" Foreground="#A0A0A0" HorizontalAlignment="Center" TextWrapping="Wrap"/>
+                                <Button Width="64" Height="64" Padding="0" CornerRadius="6"
+                                        Background="Transparent" BorderBrush="Transparent" BorderThickness="1"
+                                        HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                                        ToolTip.Tip="测量与显示">
+                                    <StackPanel Orientation="Vertical" Spacing="5" HorizontalAlignment="Center">
+                                        <Path Data="M21,6H3C1.9,6 1,6.9 1,8V16C1,17.1 1.9,18 3,18H21C22.1,18 23,17.1 23,16V8C23,6.9 22.1,6 21,6M21,16H3V8H21V16M7,10H5V14H7V10M11,10H9V14H11V10M15,10H13V14H15V10M19,10H17V14H19V10Z"
+                                              Fill="#7D8794" Width="17" Height="17" Stretch="Uniform" HorizontalAlignment="Center"/>
+                                        <TextBlock Text="测量与显示" FontSize="9.5" Foreground="#8D97A2" TextWrapping="Wrap"
+                                                   TextAlignment="Center" MaxWidth="60" HorizontalAlignment="Center"/>
                                     </StackPanel>
                                 </Button>
 
-                                <Button Width="50" Height="62" Padding="0" Background="Transparent" BorderBrush="#3A3A3A" BorderThickness="1"
-                                        HorizontalContentAlignment="Center" VerticalContentAlignment="Center" ToolTip.Tip="阈值和参考线">
-                                    <StackPanel Orientation="Vertical" Spacing="2" HorizontalAlignment="Center">
-                                        <TextBlock Text="📈" FontSize="20" HorizontalAlignment="Center"/>
-                                        <TextBlock Text="阈值" FontSize="10" Foreground="#A0A0A0" HorizontalAlignment="Center" TextWrapping="Wrap"/>
+                                <Button Width="64" Height="64" Padding="0" CornerRadius="6"
+                                        Background="Transparent" BorderBrush="Transparent" BorderThickness="1"
+                                        HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                                        ToolTip.Tip="阈值和参考线">
+                                    <StackPanel Orientation="Vertical" Spacing="5" HorizontalAlignment="Center">
+                                        <Path Data="M3.5,18.5L9.5,12.5L13.5,16.5L22,6.92L20.59,5.5L13.5,13.5L9.5,9.5L2,17L3.5,18.5Z"
+                                              Fill="#7D8794" Width="17" Height="17" Stretch="Uniform" HorizontalAlignment="Center"/>
+                                        <TextBlock Text="阈值和参考线" FontSize="9.5" Foreground="#8D97A2" TextWrapping="Wrap"
+                                                   TextAlignment="Center" MaxWidth="60" HorizontalAlignment="Center"/>
                                     </StackPanel>
                                 </Button>
 
-                                <Button Width="50" Height="62" Padding="0" Background="Transparent" BorderBrush="#3A3A3A" BorderThickness="1"
-                                        HorizontalContentAlignment="Center" VerticalContentAlignment="Center" ToolTip.Tip="查看数据">
-                                    <StackPanel Orientation="Vertical" Spacing="2" HorizontalAlignment="Center">
-                                        <TextBlock Text="📋" FontSize="20" HorizontalAlignment="Center"/>
-                                        <TextBlock Text="数据" FontSize="10" Foreground="#A0A0A0" HorizontalAlignment="Center" TextWrapping="Wrap"/>
+                                <Button Width="64" Height="64" Padding="0" CornerRadius="6"
+                                        Background="Transparent" BorderBrush="Transparent" BorderThickness="1"
+                                        HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                                        ToolTip.Tip="查看数据">
+                                    <StackPanel Orientation="Vertical" Spacing="5" HorizontalAlignment="Center">
+                                        <Path Data="M3,13H5V11H3V13M3,17H5V15H3V17M3,9H5V7H3V9M7,13H21V11H7V13M7,17H21V15H7V17M7,9V7H21V9H7Z"
+                                              Fill="#7D8794" Width="17" Height="17" Stretch="Uniform" HorizontalAlignment="Center"/>
+                                        <TextBlock Text="查看数据" FontSize="9.5" Foreground="#8D97A2" TextWrapping="Wrap"
+                                                   TextAlignment="Center" MaxWidth="60" HorizontalAlignment="Center"/>
                                     </StackPanel>
                                 </Button>
 
-                                <Button Width="50" Height="62" Padding="0" Background="Transparent" BorderBrush="#3A3A3A" BorderThickness="1"
-                                        HorizontalContentAlignment="Center" VerticalContentAlignment="Center" ToolTip.Tip="打开目录">
-                                    <StackPanel Orientation="Vertical" Spacing="2" HorizontalAlignment="Center">
-                                        <TextBlock Text="📂" FontSize="20" HorizontalAlignment="Center"/>
-                                        <TextBlock Text="目录" FontSize="10" Foreground="#A0A0A0" HorizontalAlignment="Center" TextWrapping="Wrap"/>
+                                <Button Width="64" Height="64" Padding="0" CornerRadius="6"
+                                        Background="Transparent" BorderBrush="Transparent" BorderThickness="1"
+                                        HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                                        ToolTip.Tip="打开目录">
+                                    <StackPanel Orientation="Vertical" Spacing="5" HorizontalAlignment="Center">
+                                        <Path Data="M10,4H4C2.9,4 2,4.9 2,6V18C2,19.1 2.9,20 4,20H20C21.1,20 22,19.1 22,18V8C22,6.9 21.1,6 20,6H12L10,4Z"
+                                              Fill="#7D8794" Width="17" Height="17" Stretch="Uniform" HorizontalAlignment="Center"/>
+                                        <TextBlock Text="打开目录" FontSize="9.5" Foreground="#8D97A2" TextWrapping="Wrap"
+                                                   TextAlignment="Center" MaxWidth="60" HorizontalAlignment="Center"/>
                                     </StackPanel>
                                 </Button>
                             </StackPanel>
+                        </Border>
 
-                            <!-- 右侧：各参数分区（保留原有绑定） -->
-                            <StackPanel Grid.Column="1" Orientation="Vertical" Spacing="8" Margin="2,8,10,16">
+                        <!-- 参数内容区：默认展示通讯设置 -->
+                        <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                            <StackPanel Orientation="Vertical" Spacing="12" Margin="14,14,14,18">
 
-                                <!-- 通讯设置 -->
-                                <Border Background="#242424" BorderBrush="#3D3D3D" BorderThickness="1" CornerRadius="3" Padding="9,8">
-                                    <StackPanel Orientation="Vertical" Spacing="7">
-                                        <TextBlock Text="通讯设置" Foreground="#4FC3F7" FontSize="12" FontWeight="SemiBold"/>
+                                <!-- 分区标题 -->
+                                <StackPanel Orientation="Vertical" Spacing="4">
+                                    <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                        <Path Data="M1,9L2.5,10.5C6.5,6.5 13.5,6.5 17.5,10.5L19,9C14,4 6,4 1,9M5,13L6.5,14.5C9,12 12,12 14.5,14.5L16,13C12.5,9.5 7.5,9.5 5,13M8.5,16.5L10,18C11.5,16.5 13.5,16.5 15,18L16.5,16.5C14,14 10,14 8.5,16.5Z"
+                                              Fill="#4FC3F7" Width="15" Height="15" Stretch="Uniform" VerticalAlignment="Center"/>
+                                        <TextBlock Text="通讯设置" Foreground="#E6EDF3" FontSize="14" FontWeight="SemiBold"/>
+                                    </StackPanel>
+                                    <TextBlock Text="网络与串口通信参数" Foreground="#77828F" FontSize="10.5"/>
+                                </StackPanel>
 
-                                        <TextBlock Text="通信模式" Foreground="#9A9A9A" FontSize="10"/>
-                                        <ComboBox ItemsSource="{Binding CommTypes}" SelectedItem="{Binding SelectedCommType}" Height="26" FontSize="11"/>
+                                <!-- 通讯参数卡片 -->
+                                <Border Background="#20252C" BorderBrush="#2C333C" BorderThickness="1" CornerRadius="6" Padding="12">
+                                    <StackPanel Orientation="Vertical" Spacing="10">
 
-                                        <TextBlock Text="服务端 IP" Foreground="#9A9A9A" FontSize="10"/>
-                                        <TextBox Text="{Binding ServerIp, Mode=TwoWay}" Height="26" FontSize="11"/>
+                                        <StackPanel Orientation="Vertical" Spacing="4">
+                                            <TextBlock Text="通信模式" Foreground="#8D97A2" FontSize="10.5"/>
+                                            <ComboBox ItemsSource="{Binding CommTypes}" SelectedItem="{Binding SelectedCommType}"
+                                                      Height="30" FontSize="11.5" Padding="8,4"
+                                                      Background="#1A1F25" BorderBrush="#333C47" Foreground="#DDE4EC"/>
+                                        </StackPanel>
 
-                                        <TextBlock Text="服务端端口" Foreground="#9A9A9A" FontSize="10"/>
-                                        <TextBox Text="{Binding ServerPort, Mode=TwoWay, Converter={StaticResource SafeInt}}" Height="26" FontSize="11"/>
+                                        <Border Height="1" Background="#2A313A"/>
 
-                                        <TextBlock Text="客户端目标 IP" Foreground="#9A9A9A" FontSize="10"/>
-                                        <TextBox Text="{Binding ClientTargetIp, Mode=TwoWay}" Height="26" FontSize="11"/>
+                                        <TextBlock Text="网络参数" Foreground="#7D8794" FontSize="10" FontWeight="SemiBold"/>
 
-                                        <TextBlock Text="客户端端口" Foreground="#9A9A9A" FontSize="10"/>
-                                        <TextBox Text="{Binding ClientTargetPort, Mode=TwoWay, Converter={StaticResource SafeInt}}" Height="26" FontSize="11"/>
+                                        <Grid ColumnDefinitions="*,10,*" RowDefinitions="Auto,8,Auto">
+                                            <StackPanel Grid.Row="0" Grid.Column="0" Orientation="Vertical" Spacing="4">
+                                                <TextBlock Text="服务端 IP" Foreground="#8D97A2" FontSize="10.5"/>
+                                                <TextBox Text="{Binding ServerIp, Mode=TwoWay}" Height="30" FontSize="11.5"
+                                                         Padding="8,5" VerticalContentAlignment="Center"
+                                                         Background="#1A1F25" BorderBrush="#333C47" Foreground="#DDE4EC"/>
+                                            </StackPanel>
+                                            <StackPanel Grid.Row="0" Grid.Column="2" Orientation="Vertical" Spacing="4">
+                                                <TextBlock Text="服务端端口" Foreground="#8D97A2" FontSize="10.5"/>
+                                                <TextBox Text="{Binding ServerPort, Mode=TwoWay, Converter={StaticResource SafeInt}}"
+                                                         Height="30" FontSize="11.5" Padding="8,5" VerticalContentAlignment="Center"
+                                                         Background="#1A1F25" BorderBrush="#333C47" Foreground="#DDE4EC"/>
+                                            </StackPanel>
+                                            <StackPanel Grid.Row="2" Grid.Column="0" Orientation="Vertical" Spacing="4">
+                                                <TextBlock Text="目标 IP" Foreground="#8D97A2" FontSize="10.5"/>
+                                                <TextBox Text="{Binding ClientTargetIp, Mode=TwoWay}" Height="30" FontSize="11.5"
+                                                         Padding="8,5" VerticalContentAlignment="Center"
+                                                         Background="#1A1F25" BorderBrush="#333C47" Foreground="#DDE4EC"/>
+                                            </StackPanel>
+                                            <StackPanel Grid.Row="2" Grid.Column="2" Orientation="Vertical" Spacing="4">
+                                                <TextBlock Text="目标端口" Foreground="#8D97A2" FontSize="10.5"/>
+                                                <TextBox Text="{Binding ClientTargetPort, Mode=TwoWay, Converter={StaticResource SafeInt}}"
+                                                         Height="30" FontSize="11.5" Padding="8,5" VerticalContentAlignment="Center"
+                                                         Background="#1A1F25" BorderBrush="#333C47" Foreground="#DDE4EC"/>
+                                            </StackPanel>
+                                        </Grid>
 
-                                        <TextBlock Text="串口端口" Foreground="#9A9A9A" FontSize="10"/>
-                                        <ComboBox ItemsSource="{Binding AvailableSerialPorts}" SelectedItem="{Binding SelectedSerialPort}" Height="26" FontSize="11"/>
+                                        <Border Height="1" Background="#2A313A"/>
 
-                                        <TextBlock Text="波特率" Foreground="#9A9A9A" FontSize="10"/>
-                                        <ComboBox ItemsSource="{Binding AvailableBaudRates}" SelectedItem="{Binding SelectedBaudRate}" Height="26" FontSize="11"/>
+                                        <TextBlock Text="串口参数" Foreground="#7D8794" FontSize="10" FontWeight="SemiBold"/>
+
+                                        <Grid ColumnDefinitions="*,10,*">
+                                            <StackPanel Grid.Column="0" Orientation="Vertical" Spacing="4">
+                                                <TextBlock Text="串口端口" Foreground="#8D97A2" FontSize="10.5"/>
+                                                <ComboBox ItemsSource="{Binding AvailableSerialPorts}" SelectedItem="{Binding SelectedSerialPort}"
+                                                          Height="30" FontSize="11.5" Padding="8,4"
+                                                          Background="#1A1F25" BorderBrush="#333C47" Foreground="#DDE4EC"/>
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="2" Orientation="Vertical" Spacing="4">
+                                                <TextBlock Text="波特率" Foreground="#8D97A2" FontSize="10.5"/>
+                                                <ComboBox ItemsSource="{Binding AvailableBaudRates}" SelectedItem="{Binding SelectedBaudRate}"
+                                                          Height="30" FontSize="11.5" Padding="8,4"
+                                                          Background="#1A1F25" BorderBrush="#333C47" Foreground="#DDE4EC"/>
+                                            </StackPanel>
+                                        </Grid>
                                     </StackPanel>
                                 </Border>
 
-                                <!-- 测量与显示 -->
-                                <Border Background="#242424" BorderBrush="#3D3D3D" BorderThickness="1" CornerRadius="3" Padding="9,8">
-                                    <StackPanel Orientation="Vertical" Spacing="7">
-                                        <TextBlock Text="测量与显示" Foreground="#81C784" FontSize="12" FontWeight="SemiBold"/>
-
-                                        <TextBlock Text="线缆名称" Foreground="#9A9A9A" FontSize="10"/>
-                                        <TextBox Text="{Binding ChartTitle, Mode=TwoWay}" Height="26" FontSize="11"/>
-
-                                        <TextBlock Text="Y 轴单位" Foreground="#9A9A9A" FontSize="10"/>
-                                        <TextBox Text="{Binding YUnit, Mode=TwoWay}" Height="26" FontSize="11"/>
-
-                                        <TextBlock Text="量程上限" Foreground="#9A9A9A" FontSize="10"/>
-                                        <TextBox Text="{Binding YRangeMax, Mode=TwoWay, Converter={StaticResource SafeDouble}}" Height="26" FontSize="11"/>
+                                <!-- 状态提示 -->
+                                <Border Background="#17241C" BorderBrush="#263D2F" BorderThickness="1" CornerRadius="6" Padding="10,8">
+                                    <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                        <Ellipse Width="7" Height="7" Fill="#4CAF50" VerticalAlignment="Center"/>
+                                        <TextBlock Text="参数已载入，修改后自动保存至 config.json" Foreground="#7FAE8C" FontSize="10.5"
+                                                   TextWrapping="Wrap"/>
                                     </StackPanel>
                                 </Border>
 
-                                <!-- 阈值与参考线 -->
-                                <Border Background="#242424" BorderBrush="#3D3D3D" BorderThickness="1" CornerRadius="3" Padding="9,8">
-                                    <StackPanel Orientation="Vertical" Spacing="7">
-                                        <TextBlock Text="阈值与参考线" Foreground="#FFB74D" FontSize="12" FontWeight="SemiBold"/>
-
-                                        <TextBlock Text="上限阈值" Foreground="#FF8A80" FontSize="10"/>
-                                        <TextBox Text="{Binding UpperLimit, Mode=TwoWay, Converter={StaticResource SafeDouble}}" Height="26" FontSize="11"/>
-
-                                        <TextBlock Text="标准值" Foreground="#69F0AE" FontSize="10"/>
-                                        <TextBox Text="{Binding StandardValue, Mode=TwoWay, Converter={StaticResource SafeDouble}}" Height="26" FontSize="11"/>
-
-                                        <TextBlock Text="下限阈值" Foreground="#FF8A80" FontSize="10"/>
-                                        <TextBox Text="{Binding LowerLimit, Mode=TwoWay, Converter={StaticResource SafeDouble}}" Height="26" FontSize="11"/>
-                                    </StackPanel>
-                                </Border>
-
-                                <!-- 查看数据 -->
-                                <Border Background="#242424" BorderBrush="#3D3D3D" BorderThickness="1" CornerRadius="3" Padding="9,8">
-                                    <StackPanel Orientation="Vertical" Spacing="7">
-                                        <TextBlock Text="查看数据" Foreground="#B39DDB" FontSize="12" FontWeight="SemiBold"/>
-                                        <TextBlock Text="数据存储 · 自动保存" Foreground="#9A9A9A" FontSize="10"/>
-                                        <TextBlock Text="D:\MyData\2026-12-11_线缆1.csv" Foreground="#777777" FontSize="10" TextWrapping="Wrap"/>
-                                        <Button Content="查看今日 CSV" HorizontalAlignment="Left" Padding="8,4" FontSize="10" Background="#333333" Foreground="#E0E0E0"/>
-                                    </StackPanel>
-                                </Border>
-
-                                <!-- 打开目录 -->
-                                <Border Background="#242424" BorderBrush="#3D3D3D" BorderThickness="1" CornerRadius="3" Padding="9,8">
-                                    <StackPanel Orientation="Vertical" Spacing="7">
-                                        <TextBlock Text="打开目录" Foreground="#80DEEA" FontSize="12" FontWeight="SemiBold"/>
-                                        <TextBlock Text="D:\MyData" Foreground="#777777" FontSize="10"/>
-                                        <Button Content="打开目录" HorizontalAlignment="Left" Padding="8,4" FontSize="10" Background="#333333" Foreground="#E0E0E0"/>
-                                    </StackPanel>
+                                <!-- 数据存储卡片 -->
+                                <Border Background="#20252C" BorderBrush="#2C333C" BorderThickness="1" CornerRadius="6" Padding="11,10">
+                                    <Grid ColumnDefinitions="Auto,*,Auto" VerticalAlignment="Center">
+                                        <Path Data="M10,4H4C2.9,4 2,4.9 2,6V18C2,19.1 2.9,20 4,20H20C21.1,20 22,19.1 22,18V8C22,6.9 21.1,6 20,6H12L10,4Z"
+                                              Fill="#80DEEA" Width="18" Height="18" Stretch="Uniform" VerticalAlignment="Center"/>
+                                        <StackPanel Grid.Column="1" Orientation="Vertical" Spacing="2" Margin="9,0,8,0" VerticalAlignment="Center">
+                                            <TextBlock Text="数据存储 · 自动保存" Foreground="#AEB8C4" FontSize="10.5"/>
+                                            <TextBlock Text="D:\MyData" Foreground="#6F7A86" FontSize="9.5"/>
+                                        </StackPanel>
+                                        <Button Grid.Column="2" Content="打开" Padding="10,4" FontSize="10"
+                                                Background="#2A313A" Foreground="#C9D3DE" BorderBrush="#3A4350" BorderThickness="1"
+                                                CornerRadius="4" VerticalAlignment="Center"/>
+                                    </Grid>
                                 </Border>
                             </StackPanel>
-                        </Grid>
-                    </ScrollViewer>
+                        </ScrollViewer>
+                    </Grid>
                 </Grid>
             </Border>
 
-            <!-- 右侧：波形图（图表卡片工具条依旧在波形图上） -->
-            <Border Grid.Column="1" Background="#0F0F0F">
+            <!-- 右侧波形图卡片 -->
+            <Border Grid.Column="1" Background="#12151A" BorderBrush="#2A313A" BorderThickness="1"
+                    CornerRadius="8" Margin="6,0,0,0" ClipToBounds="True">
                 <controls:MyLiveChart Name="ChartControl"
                                       ChartTitle="{Binding ChartTitle}"
                                       YUnit="{Binding YUnit}"
@@ -326,31 +392,31 @@
             </Border>
         </Grid>
 
-        <!-- ========== 底部状态指示栏（保持原样） ========== -->
-        <Border Grid.Row="3" Background="#1E1E1E" BorderBrush="#333333" BorderThickness="0,1,0,0" Padding="12,5">
+        <!-- ========== 底部状态栏 ========== -->
+        <Border Grid.Row="3" Background="#15181D" BorderBrush="#242A32" BorderThickness="0,1,0,0" Padding="14,6">
             <DockPanel LastChildFill="True">
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="20" VerticalAlignment="Center">
                     <StackPanel Orientation="Horizontal" Spacing="4">
-                        <TextBlock Text="最新值:" Foreground="#888888" FontSize="11"/>
+                        <TextBlock Text="最新值:" Foreground="#6F7A86" FontSize="11"/>
                         <TextBlock Text="{Binding LatestValueText}" Foreground="#FFD54F" FontSize="11" FontWeight="Bold"/>
                     </StackPanel>
 
                     <StackPanel Orientation="Horizontal" Spacing="4">
-                        <TextBlock Text="均值:" Foreground="#888888" FontSize="11"/>
+                        <TextBlock Text="均值:" Foreground="#6F7A86" FontSize="11"/>
                         <TextBlock Text="{Binding AverageValueText}" Foreground="#FFB74D" FontSize="11" FontWeight="Bold"/>
                     </StackPanel>
 
                     <StackPanel Orientation="Horizontal" Spacing="4">
-                        <TextBlock Text="数据总数:" Foreground="#888888" FontSize="11"/>
+                        <TextBlock Text="数据总数:" Foreground="#6F7A86" FontSize="11"/>
                         <TextBlock Text="{Binding TotalPoints}" Foreground="#81C784" FontSize="11" FontWeight="Bold"/>
                     </StackPanel>
 
-                    <TextBlock Text="存储: D:\MyData" Foreground="#666666" FontSize="11" VerticalAlignment="Center"/>
+                    <TextBlock Text="存储: D:\MyData" Foreground="#56606C" FontSize="11" VerticalAlignment="Center"/>
                 </StackPanel>
 
                 <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                    <TextBlock Text="状态:" Foreground="#888888" FontSize="11"/>
-                    <TextBlock Text="{Binding StatusMessage}" Foreground="#E0E0E0" FontSize="11"/>
+                    <TextBlock Text="状态:" Foreground="#6F7A86" FontSize="11"/>
+                    <TextBlock Text="{Binding StatusMessage}" Foreground="#C9D3DE" FontSize="11"/>
                 </StackPanel>
             </DockPanel>
         </Border>

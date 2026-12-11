@@ -2,21 +2,112 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:local="using:LineChart.Controls"
              x:Class="LineChart.Controls.MyLiveChart">
+
+    <UserControl.Resources>
+        <!-- 紧凑开关：深色轨道 + 白色圆钮，选中态为蓝色药丸 -->
+        <ControlTheme x:Key="UiSwitch" TargetType="ToggleButton">
+            <Setter Property="Width" Value="30"/>
+            <Setter Property="Height" Value="16"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Name="Track" Background="#3A424C" CornerRadius="8">
+                        <Ellipse Name="Knob" Width="12" Height="12" Fill="#FFFFFF"
+                                 HorizontalAlignment="Left" Margin="2,0,0,0"/>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^:checked /template/ Border#Track">
+                <Setter Property="Background" Value="#2F7DF6"/>
+            </Style>
+            <Style Selector="^:checked /template/ Ellipse#Knob">
+                <Setter Property="HorizontalAlignment" Value="Right"/>
+                <Setter Property="Margin" Value="0,0,2,0"/>
+            </Style>
+        </ControlTheme>
+
+        <!-- 图表头部动作按钮 -->
+        <ControlTheme x:Key="ChartHeaderButton" TargetType="Button">
+            <Setter Property="Background" Value="#1D2228"/>
+            <Setter Property="BorderBrush" Value="#2C333C"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="5"/>
+            <Setter Property="Padding" Value="8,4"/>
+            <Setter Property="FontSize" Value="10.5"/>
+            <Setter Property="Foreground" Value="#C9D3DE"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="{TemplateBinding CornerRadius}">
+                        <ContentPresenter Content="{TemplateBinding Content}"
+                                          ContentTemplate="{TemplateBinding ContentTemplate}"
+                                          Margin="{TemplateBinding Padding}"
+                                          VerticalAlignment="Center"/>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^:pointerover">
+                <Setter Property="Background" Value="#242B33"/>
+                <Setter Property="BorderBrush" Value="#3A4552"/>
+                <Setter Property="Foreground" Value="#E6EDF3"/>
+            </Style>
+            <Style Selector="^.accent">
+                <Setter Property="Background" Value="#16283B"/>
+                <Setter Property="BorderBrush" Value="#2F6E94"/>
+                <Setter Property="Foreground" Value="#63B3E8"/>
+            </Style>
+            <Style Selector="^.accent:pointerover">
+                <Setter Property="Background" Value="#1B3247"/>
+                <Setter Property="BorderBrush" Value="#3D88B5"/>
+                <Setter Property="Foreground" Value="#8CCBF2"/>
+            </Style>
+        </ControlTheme>
+    </UserControl.Resources>
+
     <Grid RowDefinitions="Auto,*,Auto" ColumnDefinitions="Auto,*" MinHeight="250">
-        <!-- 标题区域 -->
-        <Border Grid.Row="0" Grid.ColumnSpan="2" Background="#1B1F25" Padding="10,7" BorderBrush="#2A313A" BorderThickness="0,0,0,1">
+        <!-- 标题区域：左侧标题 + 右侧开关与动作按钮 -->
+        <Border Grid.Row="0" Grid.ColumnSpan="2" Background="#16191F" Padding="12,6" BorderBrush="#262D36" BorderThickness="0,0,0,1">
             <Grid ColumnDefinitions="Auto,*,Auto" VerticalAlignment="Center">
                 <TextBlock Grid.Column="0" Text="{Binding ChartTitle, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                           Foreground="#E6EDF3" FontWeight="SemiBold" FontSize="13" VerticalAlignment="Center"/>
-                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
-                    <TextBlock Name="FollowStatusBadge" Text="[跟随中]" Foreground="#4CAF50" FontSize="10.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                    <Button Name="AutoYBtn" Content="微观聚焦" FontSize="10" Padding="8,3" Background="#20384A" Foreground="#9CDCFE"
-                            BorderBrush="#2F6E94" BorderThickness="1" CornerRadius="4" Click="OnToggleAutoYClick"
-                            ToolTip.Tip="切换【微观自适应动态聚焦】与【固定全量程】"/>
-                    <Button Name="ResetViewBtn" Content="复位视角" FontSize="10" Padding="8,3" Background="#242A32" Foreground="#C9D3DE"
-                            BorderBrush="#353E49" BorderThickness="1" CornerRadius="4" Click="OnResetViewClick"/>
-                    <Button Name="ClearDataBtn" Content="清空" FontSize="10" Padding="8,3" Background="#242A32" Foreground="#C9D3DE"
-                            BorderBrush="#353E49" BorderThickness="1" CornerRadius="4" Click="OnClearDataClick"/>
+                           Foreground="#E6EDF3" FontWeight="SemiBold" FontSize="12.5" VerticalAlignment="Center"/>
+
+                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                    <ToggleButton Theme="{StaticResource UiSwitch}" IsChecked="True" ToolTip.Tip="切换自动跟随最新数据"/>
+                    <TextBlock Text="自动跟随" Foreground="#AEB8C4" FontSize="10.5" VerticalAlignment="Center"/>
+                    <ToggleButton Theme="{StaticResource UiSwitch}" IsChecked="True" Margin="5,0,0,0" ToolTip.Tip="切换微观自适应聚焦与固定全量程"/>
+                    <TextBlock Text="微观聚焦" Foreground="#AEB8C4" FontSize="10.5" VerticalAlignment="Center"/>
+
+                    <Border Width="1" Height="15" Background="#2E3742" Margin="6,0"/>
+
+                    <Button Theme="{StaticResource ChartHeaderButton}" Click="OnResetViewClick"
+                            ToolTip.Tip="复位缩放与平移，开启实时跟随">
+                        <StackPanel Orientation="Horizontal" Spacing="5">
+                            <Path Data="M12,8A4,4 0 0,1 16,12A4,4 0 0,1 12,16A4,4 0 0,1 8,12A4,4 0 0,1 12,8M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M12,4A8,8 0 0,1 20,12A8,8 0 0,1 12,20A8,8 0 0,1 4,12A8,8 0 0,1 12,4Z"
+                                  Fill="#9AA6B2" Width="11" Height="11" Stretch="Uniform" VerticalAlignment="Center"/>
+                            <TextBlock Text="复位视图"/>
+                        </StackPanel>
+                    </Button>
+
+                    <Button Theme="{StaticResource ChartHeaderButton}" Click="OnClearDataClick"
+                            ToolTip.Tip="清空当前图表缓冲区">
+                        <StackPanel Orientation="Horizontal" Spacing="5">
+                            <Path Data="M19,4H15.5L14.5,3H9.5L8.5,4H5V6H19M6,19A2,2 0 0,0 8,21H16A2,2 0 0,0 18,19V7H6V19Z"
+                                  Fill="#9AA6B2" Width="11" Height="11" Stretch="Uniform" VerticalAlignment="Center"/>
+                            <TextBlock Text="清空"/>
+                        </StackPanel>
+                    </Button>
+
+                    <Button Theme="{StaticResource ChartHeaderButton}" Classes="accent" Name="CaptureButton"
+                            Click="OnCaptureChartClick" ToolTip.Tip="截取当前图表并保存为图片">
+                        <StackPanel Orientation="Horizontal" Spacing="5">
+                            <Path Data="M4,4H7L9,2H15L17,4H20A2,2 0 0,1 22,6V18A2,2 0 0,1 20,20H4A2,2 0 0,1 2,18V6A2,2 0 0,1 4,4M12,7A5,5 0 0,0 7,12A5,5 0 0,0 12,17A5,5 0 0,0 17,12A5,5 0 0,0 12,7M12,9A3,3 0 0,1 15,12A3,3 0 0,1 12,15A3,3 0 0,1 9,12A3,3 0 0,1 12,9Z"
+                                  Fill="#63B3E8" Width="11" Height="11" Stretch="Uniform" VerticalAlignment="Center"/>
+                            <TextBlock Text="截取图表"/>
+                        </StackPanel>
+                    </Button>
                 </StackPanel>
             </Grid>
         </Border>
@@ -54,14 +145,8 @@
             </Canvas>
         </Border>
 
-        <!-- 左下角截图按钮 -->
-        <Border Grid.Row="2" Grid.Column="0" Background="#171B21" BorderBrush="#2A313A" BorderThickness="0,1,1,0" Padding="6">
-             <Button Name="CaptureButton" Content="截取图表" FontSize="10" FontWeight="SemiBold"
-                    HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
-                    HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
-                    Background="#20384A" Foreground="#9CDCFE" BorderBrush="#2F6E94" BorderThickness="1" CornerRadius="4"
-                    Click="OnCaptureChartClick"/>
-        </Border>
+        <!-- 左下角空位（与 Y 轴保持同一底色） -->
+        <Border Grid.Row="2" Grid.Column="0" Background="#171B21" BorderBrush="#2A313A" BorderThickness="0,1,1,0"/>
 
         <!-- 底部 X 轴 -->
         <Border Grid.Row="2" Grid.Column="1" Height="22" Background="#171B21" ClipToBounds="True" BorderBrush="#2A313A" BorderThickness="0,1,0,0">

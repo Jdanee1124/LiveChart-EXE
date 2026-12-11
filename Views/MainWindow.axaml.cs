@@ -1,4 +1,8 @@
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.VisualTree;
 using LineChart.Controls;
 using LineChart.ViewModels;
 
@@ -23,6 +27,31 @@ namespace LineChart.Views
             // 加载 MainWindow.axaml 中声明的视觉布局、按钮、下拉框与网格
             InitializeComponent();
         }
+
+        /// <summary>
+        /// 标题栏空白区域按住左键：拖动窗口
+        /// </summary>
+        private void OnTitleBarPointerPressed(object? sender, PointerPressedEventArgs e)
+        {
+            if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
+            if (e.ClickCount != 1) return;
+            if (e.Source is Visual source && source.FindAncestorOfType<Button>() != null) return;
+            BeginMoveDrag(e);
+        }
+
+        /// <summary>
+        /// 双击标题栏：最大化 / 还原切换
+        /// </summary>
+        private void OnTitleBarDoubleTapped(object? sender, TappedEventArgs e) => ToggleMaxRestore();
+
+        private void OnMinimizeClick(object? sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
+
+        private void OnMaxRestoreClick(object? sender, RoutedEventArgs e) => ToggleMaxRestore();
+
+        private void OnCloseClick(object? sender, RoutedEventArgs e) => Close();
+
+        private void ToggleMaxRestore() =>
+            WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
 
         /// <summary>
         /// 窗口已在屏幕上完全展开并可见后的生命周期回调

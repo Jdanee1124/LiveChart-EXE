@@ -498,6 +498,16 @@
                         <Border Grid.Column="0" Background="#171B21" BorderBrush="#262D36" BorderThickness="0,0,1,0">
                             <StackPanel Orientation="Vertical" Spacing="2" Margin="0,10,0,0" HorizontalAlignment="Center">
 
+                                <RadioButton x:Name="NavLogin" GroupName="ParamNav" Classes="paramnav"
+                                             Theme="{StaticResource ParamNavItem}" ToolTip.Tip="登录 / 登出">
+                                    <StackPanel Orientation="Vertical" Spacing="3" HorizontalAlignment="Center">
+                                        <Path Data="M10,17V14H3V10H10V7L15,12L10,17M10,2H19A2,2 0 0,1 21,4V20A2,2 0 0,1 19,22H10A2,2 0 0,1 8,20V18H10V20H19V4H10V6H8V4A2,2 0 0,1 10,2Z"
+                                              Width="15" Height="15" Stretch="Uniform" HorizontalAlignment="Center"/>
+                                        <TextBlock Text="登录/登出" FontSize="9" TextWrapping="Wrap"
+                                                   TextAlignment="Center" MaxWidth="50" HorizontalAlignment="Center"/>
+                                    </StackPanel>
+                                </RadioButton>
+
                                 <RadioButton x:Name="NavComm" GroupName="ParamNav" Classes="paramnav"
                                              Theme="{StaticResource ParamNavItem}" IsChecked="True" ToolTip.Tip="通讯设置">
                                     <StackPanel Orientation="Vertical" Spacing="3" HorizontalAlignment="Center">
@@ -563,6 +573,55 @@
                         <!-- 参数内容区：三个页签 + 两个动作入口 -->
                         <Grid Grid.Column="1">
 
+                            <!-- 页 0：登录 / 登出 -->
+                            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                                          IsVisible="{Binding IsChecked, ElementName=NavLogin}">
+                                <StackPanel Orientation="Vertical" Spacing="12" Margin="14,14,14,18">
+
+                                    <StackPanel Orientation="Vertical" Spacing="3">
+                                        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                            <Path Data="M10,17V14H3V10H10V7L15,12L10,17M10,2H19A2,2 0 0,1 21,4V20A2,2 0 0,1 19,22H10A2,2 0 0,1 8,20V18H10V20H19V4H10V6H8V4A2,2 0 0,1 10,2Z"
+                                                  Fill="#4FC3F7" Width="15" Height="15" Stretch="Uniform" VerticalAlignment="Center"/>
+                                            <TextBlock Text="登录 / 登出" Foreground="#E6EDF3" FontSize="14" FontWeight="SemiBold"/>
+                                        </StackPanel>
+                                    </StackPanel>
+
+                                    <!-- 账户卡片 -->
+                                    <Border Classes="card" Padding="12">
+                                        <StackPanel Orientation="Vertical" Spacing="10">
+                                            <StackPanel Orientation="Vertical" Spacing="4">
+                                                <TextBlock Classes="label" Text="用户名"/>
+                                                <TextBox Classes="param" Text=""/>
+                                            </StackPanel>
+
+                                            <StackPanel Orientation="Vertical" Spacing="4">
+                                                <TextBlock Classes="label" Text="密码"/>
+                                                <TextBox Classes="param" Text="" PasswordChar="●"/>
+                                            </StackPanel>
+
+                                            <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,2,0,0"
+                                                        HorizontalAlignment="Center">
+                                                <Button Content="登录" FontSize="11" FontWeight="SemiBold" Padding="16,5"
+                                                        Background="#1F6FEB" Foreground="White" BorderBrush="#2F7DF6" BorderThickness="1"
+                                                        CornerRadius="5"/>
+                                                <Button Content="登出" FontSize="11" Padding="16,5"
+                                                        Background="#2A313A" Foreground="#C9D3DE" BorderBrush="#3A4350" BorderThickness="1"
+                                                        CornerRadius="5"/>
+                                            </StackPanel>
+                                        </StackPanel>
+                                    </Border>
+
+                                    <!-- 登录状态提示 -->
+                                    <Border Background="#1C2128" BorderBrush="#2C333C" BorderThickness="1" CornerRadius="6" Padding="10,8">
+                                        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                            <Ellipse Width="7" Height="7" Fill="#6F7A86" VerticalAlignment="Center"/>
+                                            <TextBlock Text="当前未登录，登录后可记录操作员与操作日志。" Foreground="#8D97A2" FontSize="10.5"
+                                                       TextWrapping="Wrap"/>
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
+                            </ScrollViewer>
+
                             <!-- 页 1：通讯设置 -->
                             <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
                                           IsVisible="{Binding IsChecked, ElementName=NavComm}">
@@ -574,7 +633,6 @@
                                                   Fill="#4FC3F7" Width="15" Height="15" Stretch="Uniform" VerticalAlignment="Center"/>
                                             <TextBlock Text="通讯设置" Foreground="#E6EDF3" FontSize="14" FontWeight="SemiBold"/>
                                         </StackPanel>
-                                        <TextBlock Text="网络与串口通信参数" Foreground="#77828F" FontSize="10.5"/>
                                     </StackPanel>
 
                                     <!-- 通信控制 -->
@@ -668,21 +726,6 @@
                                                        TextWrapping="Wrap"/>
                                         </StackPanel>
                                     </Border>
-
-                                    <!-- 数据存储卡片 -->
-                                    <Border Classes="card" Padding="11,10">
-                                        <Grid ColumnDefinitions="Auto,*,Auto" VerticalAlignment="Center">
-                                            <Path Data="M10,4H4C2.9,4 2,4.9 2,6V18C2,19.1 2.9,20 4,20H20C21.1,20 22,19.1 22,18V8C22,6.9 21.1,6 20,6H12L10,4Z"
-                                                  Fill="#80DEEA" Width="18" Height="18" Stretch="Uniform" VerticalAlignment="Center"/>
-                                            <StackPanel Grid.Column="1" Orientation="Vertical" Spacing="2" Margin="9,0,8,0" VerticalAlignment="Center">
-                                                <TextBlock Text="数据存储 · 自动保存" Foreground="#AEB8C4" FontSize="10.5"/>
-                                                <TextBlock Text="D:\MyData" Foreground="#6F7A86" FontSize="9.5"/>
-                                            </StackPanel>
-                                            <Button Grid.Column="2" Content="打开" Padding="10,4" FontSize="10"
-                                                    Background="#2A313A" Foreground="#C9D3DE" BorderBrush="#3A4350" BorderThickness="1"
-                                                    CornerRadius="4" VerticalAlignment="Center"/>
-                                        </Grid>
-                                    </Border>
                                 </StackPanel>
                             </ScrollViewer>
 
@@ -697,7 +740,6 @@
                                                   Fill="#4FC3F7" Width="15" Height="15" Stretch="Uniform" VerticalAlignment="Center"/>
                                             <TextBlock Text="测量与显示" Foreground="#E6EDF3" FontSize="14" FontWeight="SemiBold"/>
                                         </StackPanel>
-                                        <TextBlock Text="线缆信息、单位与量程" Foreground="#77828F" FontSize="10.5"/>
                                     </StackPanel>
 
                                     <Border Classes="card" Padding="12">
@@ -743,7 +785,6 @@
                                                   Fill="#4FC3F7" Width="15" Height="15" Stretch="Uniform" VerticalAlignment="Center"/>
                                             <TextBlock Text="阈值和参考线" Foreground="#E6EDF3" FontSize="14" FontWeight="SemiBold"/>
                                         </StackPanel>
-                                        <TextBlock Text="上下限报警线与工艺标准线" Foreground="#77828F" FontSize="10.5"/>
                                     </StackPanel>
 
                                     <Border Classes="card" Padding="12">
@@ -788,10 +829,52 @@
                                 </StackPanel>
                             </ScrollViewer>
 
-                            <!-- 页 4：工具（先置空） -->
+                            <!-- 页 4：工具 -->
                             <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
                                           IsVisible="{Binding IsChecked, ElementName=NavTools}">
-                                <StackPanel Orientation="Vertical" Spacing="12" Margin="14,14,14,18"/>
+                                <StackPanel Orientation="Vertical" Spacing="12" Margin="14,14,14,18">
+
+                                    <StackPanel Orientation="Vertical" Spacing="3">
+                                        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                            <Path Data="M22.7,19L13.6,9.9C14.5,7.6 14,4.9 12.1,3C10.1,1 7.1,0.6 4.7,1.7L9,6L6,9L1.6,4.7C0.4,7.1 0.9,10.1 2.9,12.1C4.8,14 7.5,14.5 9.8,13.6L18.9,22.7C19.3,23.1 19.9,23.1 20.3,22.7L22.6,20.4C23.1,20 23.1,19.3 22.7,19Z"
+                                                  Fill="#4FC3F7" Width="15" Height="15" Stretch="Uniform" VerticalAlignment="Center"/>
+                                            <TextBlock Text="工具" Foreground="#E6EDF3" FontSize="14" FontWeight="SemiBold"/>
+                                        </StackPanel>
+                                    </StackPanel>
+
+                                    <!-- 单应用模式 -->
+                                    <Border Classes="card" Padding="12">
+                                        <StackPanel Orientation="Vertical" Spacing="8">
+                                            <TextBlock Text="单应用模式" Classes="label"/>
+                                            <ToggleButton Theme="{StaticResource UiSwitch}" IsChecked="True"
+                                                          HorizontalAlignment="Left"
+                                                          ToolTip.Tip="开启后仅允许运行一个程序实例"/>
+                                        </StackPanel>
+                                    </Border>
+
+                                    <!-- 唤起 -->
+                                    <Border Classes="card" Padding="12">
+                                        <StackPanel Orientation="Vertical" Spacing="8">
+                                            <TextBlock Text="唤起：" Classes="label"/>
+                                            <TextBox Classes="param" Text=""/>
+                                        </StackPanel>
+                                    </Border>
+
+                                    <!-- 数据存储卡片 -->
+                                    <Border Classes="card" Padding="11,10">
+                                        <Grid ColumnDefinitions="Auto,*,Auto" VerticalAlignment="Center">
+                                            <Path Data="M10,4H4C2.9,4 2,4.9 2,6V18C2,19.1 2.9,20 4,20H20C21.1,20 22,19.1 22,18V8C22,6.9 21.1,6 20,6H12L10,4Z"
+                                                  Fill="#80DEEA" Width="18" Height="18" Stretch="Uniform" VerticalAlignment="Center"/>
+                                            <StackPanel Grid.Column="1" Orientation="Vertical" Spacing="2" Margin="9,0,8,0" VerticalAlignment="Center">
+                                                <TextBlock Text="数据存储 · 自动保存" Foreground="#AEB8C4" FontSize="10.5"/>
+                                                <TextBlock Text="D:\MyData" Foreground="#6F7A86" FontSize="9.5"/>
+                                            </StackPanel>
+                                            <Button Grid.Column="2" Content="打开" Padding="10,4" FontSize="10"
+                                                    Background="#2A313A" Foreground="#C9D3DE" BorderBrush="#3A4350" BorderThickness="1"
+                                                    CornerRadius="4" VerticalAlignment="Center"/>
+                                        </Grid>
+                                    </Border>
+                                </StackPanel>
                             </ScrollViewer>
                         </Grid>
                     </Grid>

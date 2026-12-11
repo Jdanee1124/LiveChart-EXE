@@ -39,6 +39,20 @@ namespace LineChart.Views
             // 判断当前界面的数据上下文是否是 MainWindowViewModel，且折线图控件已成功寻得
             if (DataContext is MainWindowViewModel vm && _chartControl != null)
             {
+                // ========== 工业防呆：输入框失焦自动复原校验 ==========
+                // 当操作工清空输入框或输入未完成字符后点击其他位置时，自动还原为最后一次合法的配方值
+                AddHandler(Avalonia.Input.InputElement.LostFocusEvent, (sender, args) =>
+                {
+                    if (args.Source is TextBox tb)
+                    {
+                        string text = tb.Text?.Trim() ?? "";
+                        if (string.IsNullOrWhiteSpace(text))
+                        {
+                            vm.RefreshSettingText();
+                        }
+                    }
+                }, Avalonia.Interactivity.RoutingStrategies.Bubble);
+
                 // ========== 桥梁1：收到串口/网口真实测量数据时 ==========
                 // 当通信线程收到下位机传来的数据字符串时，触发此事件
                 vm.OnDataReceived += data =>

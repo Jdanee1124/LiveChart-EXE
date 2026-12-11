@@ -13,22 +13,22 @@ namespace LineChart.Services
     public class AppConfig
     {
         // 当前检测线缆型号规格名称（默认“线缆1”，对应生成的 CSV 文件命名）
-        public string ChartTitle { get; set; } = "线缆1";
+        public string ChartTitle { get; set; } = "网线";
 
         // Y 轴物理测量单位（默认“mm”，显示在坐标轴左上方）
         public string YUnit { get; set; } = "mm";
 
         // 固定量程模式下的 Y 轴全量程最大值（默认 3000.0）
-        public double YRangeMax { get; set; } = 3000.0;
+        public double YRangeMax { get; set; } = 300.0;
 
         // 质量控制上限红线阈值（默认 2500.0，超限预警）
-        public double UpperLimit { get; set; } = 2500.0;
+        public double UpperLimit { get; set; } = 250.0;
 
         // 工艺标准参考基准线（默认 1500.0，绿色虚线）
-        public double StandardValue { get; set; } = 1500.0;
+        public double StandardValue { get; set; } = 150.0;
 
         // 质量控制下限红线阈值（默认 500.0，低于此值不合格）
-        public double LowerLimit { get; set; } = 500.0;
+        public double LowerLimit { get; set; } = 50.0;
 
         // 当前选中的通信方式，共 4 种模式：
         // 1. "网络通讯 (服务端)" / 2. "网络通讯 (客户端)" / 3. "串口通讯" / 4. "不使用"

@@ -1,5 +1,8 @@
 using Avalonia;
 using System;
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+using System.Threading;
 
 namespace LineChart
 {
@@ -9,6 +12,19 @@ namespace LineChart
     /// </summary>
     internal sealed class Program
     {
+        // 跨进程系统级互斥体唯一标识符（前缀 Global\ 确保工控机多用户或远程桌面会话下全局唯一）
+        private const string AppMutexName = "Global\\SHXJ_LineChart_SingleInstance_Mutex_2026";
+
+        #region Windows 原生窗口激活 API（仅在 Windows 下启用，保障跨平台安全）
+        [DllImport("user32.dll")]
+        private static extern bool SetForegroundWindow(IntPtr hWnd);
+
+        [DllImport("user32.dll")]
+        private static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+
+        private const int SW_RESTORE = 9; // 还原最小化窗口的标准指令码
+        #endregion
+
         /// <summary>
         /// [STAThread] 特性：单线程单元（Single-Threaded Apartment）。
         /// 工业与Windows桌面底层规则：所有的桌面UI控件、文件选择对话框、系统剪贴板，
@@ -17,9 +33,69 @@ namespace LineChart
         [STAThread]
         public static void Main(string[] args)
         {
-            // 1. 调用 BuildAvaloniaApp() 初始化跨平台渲染引擎
-            // 2. StartWithClassicDesktopLifetime(args) 开启经典桌面生命周期（负责创建主窗口、监听退出事件、处理托盘与命令行参数）
-            BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
+            // ========== 工业级防多开（单实例运行保护机制） ==========
+            // 工业上位机防多开四大核心价值：
+            // 1. 串口独占保护：防止第二个实例因抢占 COM 串口报 Access Denied；
+            // 2. TCP 端口防冲突：防止 TCP 服务端因端口 3000 重复绑定而崩溃；
+            // 3. CSV 存盘防锁死：杜绝两个进程同时写入同一个当日数据文件引发死锁；
+            // 4. 工控机资源保护：防止现场操作工无意识连续狂点 EXE 图标撑爆工控机内存。
+            using var mutex = new Mutex(true, AppMutexName, out bool isNewInstance);
+
+            if (!isNewInstance)
+            {
+                // 若互斥体已被持有，说明已有实例正在运行！
+                // 将后台正在运行的上位机窗口唤醒并置于顶层，然后静默退出当前多开进程
+                ActivateExistingWindow();
+                return;
+            }
+
+            try
+            {
+                // 1. 调用 BuildAvaloniaApp() 初始化跨平台渲染引擎
+                // 2. StartWithClassicDesktopLifetime(args) 开启经典桌面生命周期（负责创建主窗口、监听退出事件、处理托盘与命令行参数）
+                BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
+            }
+            finally
+            {
+                // 软件正常关闭退出时，显式释放系统互斥体锁
+                try
+                {
+                    mutex.ReleaseMutex();
+                }
+                catch
+                {
+                    // 进程销毁时由操作系统兜底回收，静默保护
+                }
+            }
+        }
+
+        /// <summary>
+        /// 唤醒并激活已在运行的上位机窗口至最前端
+        /// </summary>
+        private static void ActivateExistingWindow()
+        {
+            if (!OperatingSystem.IsWindows()) return;
+
+            try
+            {
+                var currentProcess = Process.GetCurrentProcess();
+                var processes = Process.GetProcessesByName(currentProcess.ProcessName);
+
+                foreach (var process in processes)
+                {
+                    // 匹配已有非自身的同名进程实例
+                    if (process.Id != currentProcess.Id && process.MainWindowHandle != IntPtr.Zero)
+                    {
+                        ShowWindow(process.MainWindowHandle, SW_RESTORE);
+                        SetForegroundWindow(process.MainWindowHandle);
+                        break;
+                    }
+                }
+            }
+            catch
+            {
+                // 避免权限不足时抛出未捕获异常
+            }
         }
 
         /// <summary>

@@ -2,6 +2,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:LineChart.ViewModels"
         xmlns:controls="using:LineChart.Controls"
+        xmlns:converters="using:LineChart.Converters"
         x:Class="LineChart.Views.MainWindow"
         x:DataType="vm:MainWindowViewModel"
         Icon="/Assets/app.ico"
@@ -9,6 +10,11 @@
         Width="1080" Height="700"
         MinWidth="700" MinHeight="480"
         Background="#181818">
+
+    <Window.Resources>
+        <converters:SafeDoubleConverter x:Key="SafeDouble"/>
+        <converters:SafeIntConverter x:Key="SafeInt"/>
+    </Window.Resources>
 
     <Grid RowDefinitions="Auto,Auto,*,Auto">
         <!-- 顶部工具栏：响应式自适应布局，窗口缩小时自适应换行，彻底杜绝按钮重叠 -->
@@ -35,7 +41,7 @@
                         <TextBlock Text="服务IP:" Foreground="#A0A0A0" FontSize="11" VerticalAlignment="Center"/>
                         <TextBox Text="{Binding ServerIp, Mode=TwoWay}" Width="92" Height="28" FontSize="11" VerticalContentAlignment="Center"/>
                         <TextBlock Text="端口:" Foreground="#A0A0A0" FontSize="11" VerticalAlignment="Center"/>
-                        <TextBox Text="{Binding ServerPort, Mode=TwoWay}" Width="52" Height="28" FontSize="11" VerticalContentAlignment="Center"/>
+                        <TextBox Text="{Binding ServerPort, Mode=TwoWay, Converter={StaticResource SafeInt}}" Width="52" Height="28" FontSize="11" VerticalContentAlignment="Center"/>
                     </StackPanel>
 
                     <!-- 2. 客户端专属参数输入 -->
@@ -44,7 +50,7 @@
                         <TextBlock Text="目标IP:" Foreground="#A0A0A0" FontSize="11" VerticalAlignment="Center"/>
                         <TextBox Text="{Binding ClientTargetIp, Mode=TwoWay}" Width="92" Height="28" FontSize="11" VerticalContentAlignment="Center"/>
                         <TextBlock Text="端口:" Foreground="#A0A0A0" FontSize="11" VerticalAlignment="Center"/>
-                        <TextBox Text="{Binding ClientTargetPort, Mode=TwoWay}" Width="52" Height="28" FontSize="11" VerticalContentAlignment="Center"/>
+                        <TextBox Text="{Binding ClientTargetPort, Mode=TwoWay, Converter={StaticResource SafeInt}}" Width="52" Height="28" FontSize="11" VerticalContentAlignment="Center"/>
                     </StackPanel>
 
                     <!-- 3. 串口专属参数输入 -->
@@ -125,7 +131,7 @@
                 </StackPanel>
                 <StackPanel Orientation="Vertical" Margin="0,0,15,6">
                     <TextBlock Text="服务端端口:" Foreground="#A0A0A0" FontSize="11" Margin="0,0,0,2"/>
-                    <TextBox Text="{Binding ServerPort, Mode=TwoWay}" Width="80" Height="28" FontSize="11"/>
+                    <TextBox Text="{Binding ServerPort, Mode=TwoWay, Converter={StaticResource SafeInt}}" Width="80" Height="28" FontSize="11"/>
                 </StackPanel>
 
                 <!-- 客户端参数 -->
@@ -135,7 +141,7 @@
                 </StackPanel>
                 <StackPanel Orientation="Vertical" Margin="0,0,15,6">
                     <TextBlock Text="客户端端口:" Foreground="#A0A0A0" FontSize="11" Margin="0,0,0,2"/>
-                    <TextBox Text="{Binding ClientTargetPort, Mode=TwoWay}" Width="80" Height="28" FontSize="11"/>
+                    <TextBox Text="{Binding ClientTargetPort, Mode=TwoWay, Converter={StaticResource SafeInt}}" Width="80" Height="28" FontSize="11"/>
                 </StackPanel>
 
                 <!-- 串口参数 -->
@@ -163,25 +169,25 @@
                 <!-- Y轴量程Max -->
                 <StackPanel Orientation="Vertical" Margin="0,0,15,6">
                     <TextBlock Text="Y轴量程Max:" Foreground="#A0A0A0" FontSize="11" Margin="0,0,0,2"/>
-                    <TextBox Text="{Binding YRangeMax, Mode=TwoWay}" Width="80" Height="28" FontSize="11"/>
+                    <TextBox Text="{Binding YRangeMax, Mode=TwoWay, Converter={StaticResource SafeDouble}}" Width="80" Height="28" FontSize="11"/>
                 </StackPanel>
 
                 <!-- 上限辅助线 -->
                 <StackPanel Orientation="Vertical" Margin="0,0,15,6">
                     <TextBlock Text="上限阈值 (Red):" Foreground="#FF5252" FontSize="11" Margin="0,0,0,2"/>
-                    <TextBox Text="{Binding UpperLimit, Mode=TwoWay}" Width="80" Height="28" FontSize="11"/>
+                    <TextBox Text="{Binding UpperLimit, Mode=TwoWay, Converter={StaticResource SafeDouble}}" Width="80" Height="28" FontSize="11"/>
                 </StackPanel>
 
                 <!-- 标准参考线 -->
                 <StackPanel Orientation="Vertical" Margin="0,0,15,6">
                     <TextBlock Text="标准值 (Lime):" Foreground="#69F0AE" FontSize="11" Margin="0,0,0,2"/>
-                    <TextBox Text="{Binding StandardValue, Mode=TwoWay}" Width="80" Height="28" FontSize="11"/>
+                    <TextBox Text="{Binding StandardValue, Mode=TwoWay, Converter={StaticResource SafeDouble}}" Width="80" Height="28" FontSize="11"/>
                 </StackPanel>
 
                 <!-- 下限辅助线 -->
                 <StackPanel Orientation="Vertical" Margin="0,0,15,6">
                     <TextBlock Text="下限阈值 (Red):" Foreground="#FF5252" FontSize="11" Margin="0,0,0,2"/>
-                    <TextBox Text="{Binding LowerLimit, Mode=TwoWay}" Width="80" Height="28" FontSize="11"/>
+                    <TextBox Text="{Binding LowerLimit, Mode=TwoWay, Converter={StaticResource SafeDouble}}" Width="80" Height="28" FontSize="11"/>
                 </StackPanel>
             </WrapPanel>
         </Border>

@@ -401,6 +401,20 @@ namespace LineChart.ViewModels
         }
 
         /// <summary>
+        /// 工业防呆强制同步：当操作工输入空字符或非法内容且移开焦点时，
+        /// 触发界面绑定重新读取 ViewModel 中保持的最新合法数值，自动抹去非法输入或空白
+        /// </summary>
+        public void RefreshSettingText()
+        {
+            OnPropertyChanged(nameof(YRangeMax));
+            OnPropertyChanged(nameof(UpperLimit));
+            OnPropertyChanged(nameof(StandardValue));
+            OnPropertyChanged(nameof(LowerLimit));
+            OnPropertyChanged(nameof(ServerPort));
+            OnPropertyChanged(nameof(ClientTargetPort));
+        }
+
+        /// <summary>
         /// 核心总开关命令：界面顶部蓝色/红色大按钮绑定的切换通信执行方法
         /// </summary>
         [RelayCommand]

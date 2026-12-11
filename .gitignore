@@ -2,6 +2,7 @@
 [Bb]in/
 [Oo]bj/
 publish/
+dist/
 
 ## Visual Studio cache & user files
 .vs/

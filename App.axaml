@@ -10,5 +10,28 @@
   
     <Application.Styles>
         <FluentTheme />
+
+        <!-- 弹出菜单单独放在 App 级样式：Popup 内容不属于 Window 的样式作用域，
+             全局定义后才能让下拉菜单与主界面的深色圆角卡片保持一致。 -->
+        <Style Selector="MenuFlyoutPresenter">
+            <Setter Property="Background" Value="#20252C"/>
+            <Setter Property="BorderBrush" Value="#333C47"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="Padding" Value="4"/>
+        </Style>
+        <Style Selector="MenuItem">
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Foreground" Value="#C9D3DE"/>
+            <Setter Property="Padding" Value="10,6"/>
+        </Style>
+        <Style Selector="MenuItem:pointerover">
+            <Setter Property="Background" Value="#2A323B"/>
+            <Setter Property="Foreground" Value="#F3F7FA"/>
+        </Style>
+        <Style Selector="MenuItem:pointerover /template/ Border#PART_LayoutRoot">
+            <Setter Property="Background" Value="#2A323B"/>
+            <Setter Property="CornerRadius" Value="5"/>
+        </Style>
     </Application.Styles>
 </Application>

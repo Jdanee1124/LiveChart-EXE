@@ -131,9 +131,9 @@ namespace LineChart.ViewModels
         [ObservableProperty]
         private string _connectButtonText = "启动服务";
 
-        // 顶部右侧参数配置折叠抽屉面板是否展开
+        // 顶部右侧参数配置折叠抽屉面板是否展开（默认展开，避免启动后只有图表）
         [ObservableProperty]
-        private bool _isSettingsOpen = false;
+        private bool _isSettingsOpen = true;
 
         // 右下角统计栏：最新一次测量值文本（如 "30.123 mm"）
         [ObservableProperty]

@@ -95,6 +95,7 @@ namespace LineChart.Services
                     if (!existed)
                     {
                         sw.WriteLine("时间戳,实测值");
+                        LogService.Info($"新建当日数据文件: {Path.GetFileName(filePath)}");
                     }
 
                     // 计算需要写入的数据量（取数值和时间戳集合的较小值，防止下标越界）
@@ -108,8 +109,8 @@ namespace LineChart.Services
             }
             catch (Exception ex)
             {
-                // 捕获可能发生的磁盘权限或IO异常，输出调试信息，绝不允许存盘失败导致上位机崩溃
-                System.Diagnostics.Debug.WriteLine($"自动保存CSV异常: {ex.Message}");
+                // 捕获可能发生的磁盘权限或IO异常，写入运行日志，绝不允许存盘失败导致上位机崩溃
+                LogService.Error($"自动保存 CSV 失败: {ex.Message}");
             }
         }
 

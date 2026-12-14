@@ -9,52 +9,251 @@
     </Application.DataTemplates>
 
     <Application.Resources>
-        <!-- 通用紧凑开关：深色轨道 + 白色圆钮，选中态为蓝色药丸（主界面与图表头部共用） -->
-        <ControlTheme x:Key="UiSwitch" TargetType="ToggleButton">
-            <Setter Property="Width" Value="30"/>
-            <Setter Property="Height" Value="16"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Template">
-                <ControlTemplate>
-                    <Border Name="Track" Background="#3A424C" CornerRadius="8">
-                        <Ellipse Name="Knob" Width="12" Height="12" Fill="#FFFFFF"
-                                 HorizontalAlignment="Left" Margin="2,0,0,0"/>
-                    </Border>
-                </ControlTemplate>
-            </Setter>
-            <Style Selector="^:checked /template/ Border#Track">
-                <Setter Property="Background" Value="#2F7DF6"/>
-            </Style>
-            <Style Selector="^:checked /template/ Ellipse#Knob">
-                <Setter Property="HorizontalAlignment" Value="Right"/>
-                <Setter Property="Margin" Value="0,0,2,0"/>
-            </Style>
-        </ControlTheme>
+        <ResourceDictionary>
+            <!-- ========== 深色 / 浅色主题调色板 ==========
+                 所有界面颜色统一走 DynamicResource 语义化色板：
+                 由 ViewModel 切换 Application.RequestedThemeVariant 后，整窗颜色实时换肤。 -->
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Dark">
+                    <!-- 窗口与面板底色 -->
+                    <LinearGradientBrush x:Key="WindowBackgroundBrush" StartPoint="0%,0%" EndPoint="100%,100%">
+                        <GradientStop Offset="0" Color="#15181D"/>
+                        <GradientStop Offset="1" Color="#0D0F13"/>
+                    </LinearGradientBrush>
+                    <SolidColorBrush x:Key="TitleBarBg" Color="#14171C"/>
+                    <SolidColorBrush x:Key="TitleBarBorder" Color="#242A32"/>
+                    <SolidColorBrush x:Key="ToolbarBg" Color="#181C22"/>
+                    <SolidColorBrush x:Key="ToolbarBorder" Color="#252C34"/>
+                    <SolidColorBrush x:Key="StatusBarBg" Color="#15181D"/>
+                    <SolidColorBrush x:Key="DeepPanelBg" Color="#171B21"/>
+                    <SolidColorBrush x:Key="PanelBg" Color="#1B1F25"/>
+                    <SolidColorBrush x:Key="CardBg" Color="#20252C"/>
+                    <SolidColorBrush x:Key="InfoBoxBg" Color="#1C2128"/>
+                    <SolidColorBrush x:Key="InputBg" Color="#1A1F25"/>
+                    <SolidColorBrush x:Key="PillBg" Color="#161B21"/>
+                    <SolidColorBrush x:Key="ChartCardBg" Color="#12151A"/>
+                    <SolidColorBrush x:Key="ChartHeaderBg" Color="#16191F"/>
+                    <SolidColorBrush x:Key="ChartCanvasBg" Color="#101318"/>
+
+                    <!-- 边框与分割线 -->
+                    <SolidColorBrush x:Key="BorderMain" Color="#2A313A"/>
+                    <SolidColorBrush x:Key="BorderSubtle" Color="#262D36"/>
+                    <SolidColorBrush x:Key="CardBorder" Color="#2C333C"/>
+                    <SolidColorBrush x:Key="InputBorder" Color="#333C47"/>
+                    <SolidColorBrush x:Key="ControlBorderStrong" Color="#3A4350"/>
+                    <SolidColorBrush x:Key="SidebarBorder" Color="#2E3742"/>
+
+                    <!-- 导航与交互态 -->
+                    <SolidColorBrush x:Key="NavHoverBg" Color="#1E242C"/>
+                    <SolidColorBrush x:Key="NavSelectedBg" Color="#1B3140"/>
+                    <SolidColorBrush x:Key="NavSelectedBorder" Color="#2E6C8F"/>
+                    <SolidColorBrush x:Key="MenuHoverBg" Color="#232A32"/>
+                    <SolidColorBrush x:Key="SwitchTrack" Color="#3A424C"/>
+                    <SolidColorBrush x:Key="CloseHoverBg" Color="#C42B1C"/>
+
+                    <!-- 图表头部按钮 -->
+                    <SolidColorBrush x:Key="ChartBtnBg" Color="#1D2228"/>
+                    <SolidColorBrush x:Key="ChartBtnHoverBg" Color="#242B33"/>
+                    <SolidColorBrush x:Key="ChartBtnHoverBorder" Color="#3A4552"/>
+                    <SolidColorBrush x:Key="ChartAccentBg" Color="#16283B"/>
+                    <SolidColorBrush x:Key="ChartAccentBorder" Color="#2F6E94"/>
+                    <SolidColorBrush x:Key="ChartAccentHoverBg" Color="#1B3247"/>
+                    <SolidColorBrush x:Key="ChartAccentHoverBorder" Color="#3D88B5"/>
+                    <SolidColorBrush x:Key="ChartAccentText" Color="#63B3E8"/>
+                    <SolidColorBrush x:Key="ChartAccentHoverText" Color="#8CCBF2"/>
+
+                    <!-- 主按钮 / 状态卡片 -->
+                    <SolidColorBrush x:Key="PrimaryBtnBg" Color="#1F6FEB"/>
+                    <SolidColorBrush x:Key="PrimaryBtnBorder" Color="#2F7DF6"/>
+                    <SolidColorBrush x:Key="SuccessBoxBg" Color="#17241C"/>
+                    <SolidColorBrush x:Key="SuccessBoxBorder" Color="#263D2F"/>
+                    <SolidColorBrush x:Key="SuccessBoxText" Color="#7FAE8C"/>
+                    <SolidColorBrush x:Key="DangerBoxBg" Color="#3A1F23"/>
+                    <SolidColorBrush x:Key="DangerBoxBorder" Color="#7A2E35"/>
+                    <SolidColorBrush x:Key="DangerBoxText" Color="#FF7B72"/>
+
+                    <!-- 文字 -->
+                    <SolidColorBrush x:Key="TextPrimary" Color="#E6EDF3"/>
+                    <SolidColorBrush x:Key="TextBright" Color="#F3F7FA"/>
+                    <SolidColorBrush x:Key="TextSecondary" Color="#C9D3DE"/>
+                    <SolidColorBrush x:Key="TextBody" Color="#DDE4EC"/>
+                    <SolidColorBrush x:Key="TextMenu" Color="#B9C4D0"/>
+                    <SolidColorBrush x:Key="TextMuted" Color="#AEB8C4"/>
+                    <SolidColorBrush x:Key="TextTertiary" Color="#8D97A2"/>
+                    <SolidColorBrush x:Key="TextFaint" Color="#6F7A86"/>
+                    <SolidColorBrush x:Key="TextDim" Color="#56606C"/>
+                    <SolidColorBrush x:Key="TextLegacy" Color="#A0A0A0"/>
+                    <SolidColorBrush x:Key="TextLegacyLight" Color="#E0E0E0"/>
+                    <SolidColorBrush x:Key="TextLegacyHint" Color="#DDDDDD"/>
+                    <SolidColorBrush x:Key="IconNav" Color="#7D8794"/>
+                    <SolidColorBrush x:Key="IconSubtle" Color="#9AA6B2"/>
+                    <SolidColorBrush x:Key="AccentTextSelected" Color="#CDE8F6"/>
+
+                    <!-- 强调色与数据色 -->
+                    <SolidColorBrush x:Key="Accent" Color="#4FC3F7"/>
+                    <SolidColorBrush x:Key="SuccessDot" Color="#4CAF50"/>
+                    <SolidColorBrush x:Key="SuccessLine" Color="#69F0AE"/>
+                    <SolidColorBrush x:Key="SuccessCount" Color="#81C784"/>
+                    <SolidColorBrush x:Key="LatestValue" Color="#FFD54F"/>
+                    <SolidColorBrush x:Key="AvgValue" Color="#FFB74D"/>
+                    <SolidColorBrush x:Key="Danger" Color="#FF6B6B"/>
+                    <SolidColorBrush x:Key="FolderIcon" Color="#80DEEA"/>
+
+                    <!-- 旧版隐藏工具条按钮（保留绑定，仅配色跟随主题） -->
+                    <SolidColorBrush x:Key="LegacyBtnBg" Color="#333333"/>
+                    <SolidColorBrush x:Key="LegacyBtnBg2" Color="#424242"/>
+                    <SolidColorBrush x:Key="LegacyBtnBg3" Color="#37474F"/>
+                    <SolidColorBrush x:Key="LegacyGreen" Color="#2E7D32"/>
+                    <SolidColorBrush x:Key="LegacyRed" Color="#D32F2F"/>
+                    <SolidColorBrush x:Key="LegacyBlue" Color="#0078D4"/>
+                    <SolidColorBrush x:Key="LegacyBlue2" Color="#0288D1"/>
+                    <SolidColorBrush x:Key="LegacyGray" Color="#757575"/>
+                </ResourceDictionary>
+
+                <ResourceDictionary x:Key="Light">
+                    <!-- 窗口与面板底色 -->
+                    <LinearGradientBrush x:Key="WindowBackgroundBrush" StartPoint="0%,0%" EndPoint="100%,100%">
+                        <GradientStop Offset="0" Color="#F7F9FC"/>
+                        <GradientStop Offset="1" Color="#EDF1F5"/>
+                    </LinearGradientBrush>
+                    <SolidColorBrush x:Key="TitleBarBg" Color="#F2F5F8"/>
+                    <SolidColorBrush x:Key="TitleBarBorder" Color="#E2E7ED"/>
+                    <SolidColorBrush x:Key="ToolbarBg" Color="#F8FAFC"/>
+                    <SolidColorBrush x:Key="ToolbarBorder" Color="#E2E7ED"/>
+                    <SolidColorBrush x:Key="StatusBarBg" Color="#F2F5F8"/>
+                    <SolidColorBrush x:Key="DeepPanelBg" Color="#F5F7FA"/>
+                    <SolidColorBrush x:Key="PanelBg" Color="#FFFFFF"/>
+                    <SolidColorBrush x:Key="CardBg" Color="#FFFFFF"/>
+                    <SolidColorBrush x:Key="InfoBoxBg" Color="#F6F8FA"/>
+                    <SolidColorBrush x:Key="InputBg" Color="#FFFFFF"/>
+                    <SolidColorBrush x:Key="PillBg" Color="#F2F4F7"/>
+                    <SolidColorBrush x:Key="ChartCardBg" Color="#FFFFFF"/>
+                    <SolidColorBrush x:Key="ChartHeaderBg" Color="#F5F7FA"/>
+                    <SolidColorBrush x:Key="ChartCanvasBg" Color="#FFFFFF"/>
+
+                    <!-- 边框与分割线 -->
+                    <SolidColorBrush x:Key="BorderMain" Color="#DDE3EA"/>
+                    <SolidColorBrush x:Key="BorderSubtle" Color="#E1E5EA"/>
+                    <SolidColorBrush x:Key="CardBorder" Color="#E3E8EE"/>
+                    <SolidColorBrush x:Key="InputBorder" Color="#D6DCE3"/>
+                    <SolidColorBrush x:Key="ControlBorderStrong" Color="#C9D1DA"/>
+                    <SolidColorBrush x:Key="SidebarBorder" Color="#DCE3EA"/>
+
+                    <!-- 导航与交互态 -->
+                    <SolidColorBrush x:Key="NavHoverBg" Color="#EDF2F7"/>
+                    <SolidColorBrush x:Key="NavSelectedBg" Color="#E3F2FD"/>
+                    <SolidColorBrush x:Key="NavSelectedBorder" Color="#90CAF9"/>
+                    <SolidColorBrush x:Key="MenuHoverBg" Color="#EAF0F7"/>
+                    <SolidColorBrush x:Key="SwitchTrack" Color="#C9D1DA"/>
+                    <SolidColorBrush x:Key="CloseHoverBg" Color="#C42B1C"/>
+
+                    <!-- 图表头部按钮 -->
+                    <SolidColorBrush x:Key="ChartBtnBg" Color="#FFFFFF"/>
+                    <SolidColorBrush x:Key="ChartBtnHoverBg" Color="#EDF2F7"/>
+                    <SolidColorBrush x:Key="ChartBtnHoverBorder" Color="#C3CCD6"/>
+                    <SolidColorBrush x:Key="ChartAccentBg" Color="#E8F4FD"/>
+                    <SolidColorBrush x:Key="ChartAccentBorder" Color="#9CCBE8"/>
+                    <SolidColorBrush x:Key="ChartAccentHoverBg" Color="#D6ECFA"/>
+                    <SolidColorBrush x:Key="ChartAccentHoverBorder" Color="#70B8E0"/>
+                    <SolidColorBrush x:Key="ChartAccentText" Color="#0B6FA4"/>
+                    <SolidColorBrush x:Key="ChartAccentHoverText" Color="#0369A1"/>
+
+                    <!-- 主按钮 / 状态卡片 -->
+                    <SolidColorBrush x:Key="PrimaryBtnBg" Color="#1F6FEB"/>
+                    <SolidColorBrush x:Key="PrimaryBtnBorder" Color="#2F7DF6"/>
+                    <SolidColorBrush x:Key="SuccessBoxBg" Color="#EAF7EE"/>
+                    <SolidColorBrush x:Key="SuccessBoxBorder" Color="#C8E6D0"/>
+                    <SolidColorBrush x:Key="SuccessBoxText" Color="#2E7D32"/>
+                    <SolidColorBrush x:Key="DangerBoxBg" Color="#FDECEC"/>
+                    <SolidColorBrush x:Key="DangerBoxBorder" Color="#F5C2C7"/>
+                    <SolidColorBrush x:Key="DangerBoxText" Color="#B42318"/>
+
+                    <!-- 文字 -->
+                    <SolidColorBrush x:Key="TextPrimary" Color="#1F2328"/>
+                    <SolidColorBrush x:Key="TextBright" Color="#0D1117"/>
+                    <SolidColorBrush x:Key="TextSecondary" Color="#30363D"/>
+                    <SolidColorBrush x:Key="TextBody" Color="#1F2328"/>
+                    <SolidColorBrush x:Key="TextMenu" Color="#3A424C"/>
+                    <SolidColorBrush x:Key="TextMuted" Color="#57606A"/>
+                    <SolidColorBrush x:Key="TextTertiary" Color="#6E7781"/>
+                    <SolidColorBrush x:Key="TextFaint" Color="#8B949E"/>
+                    <SolidColorBrush x:Key="TextDim" Color="#9AA4AF"/>
+                    <SolidColorBrush x:Key="TextLegacy" Color="#58606A"/>
+                    <SolidColorBrush x:Key="TextLegacyLight" Color="#30363D"/>
+                    <SolidColorBrush x:Key="TextLegacyHint" Color="#30363D"/>
+                    <SolidColorBrush x:Key="IconNav" Color="#6E7781"/>
+                    <SolidColorBrush x:Key="IconSubtle" Color="#6E7781"/>
+                    <SolidColorBrush x:Key="AccentTextSelected" Color="#1565C0"/>
+
+                    <!-- 强调色与数据色 -->
+                    <SolidColorBrush x:Key="Accent" Color="#0284C7"/>
+                    <SolidColorBrush x:Key="SuccessDot" Color="#2E7D32"/>
+                    <SolidColorBrush x:Key="SuccessLine" Color="#1B8A4C"/>
+                    <SolidColorBrush x:Key="SuccessCount" Color="#2E7D32"/>
+                    <SolidColorBrush x:Key="LatestValue" Color="#B26A00"/>
+                    <SolidColorBrush x:Key="AvgValue" Color="#C2410C"/>
+                    <SolidColorBrush x:Key="Danger" Color="#D32F2F"/>
+                    <SolidColorBrush x:Key="FolderIcon" Color="#00696E"/>
+
+                    <!-- 旧版隐藏工具条按钮（保留绑定，仅配色跟随主题） -->
+                    <SolidColorBrush x:Key="LegacyBtnBg" Color="#E5E7EB"/>
+                    <SolidColorBrush x:Key="LegacyBtnBg2" Color="#DCDFE4"/>
+                    <SolidColorBrush x:Key="LegacyBtnBg3" Color="#CBD5E1"/>
+                    <SolidColorBrush x:Key="LegacyGreen" Color="#2E7D32"/>
+                    <SolidColorBrush x:Key="LegacyRed" Color="#D32F2F"/>
+                    <SolidColorBrush x:Key="LegacyBlue" Color="#0078D4"/>
+                    <SolidColorBrush x:Key="LegacyBlue2" Color="#0288D1"/>
+                    <SolidColorBrush x:Key="LegacyGray" Color="#8B949E"/>
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+
+            <!-- 通用紧凑开关：轨道 + 白色圆钮，选中态为蓝色药丸（主界面与图表头部共用） -->
+            <ControlTheme x:Key="UiSwitch" TargetType="ToggleButton">
+                <Setter Property="Width" Value="30"/>
+                <Setter Property="Height" Value="16"/>
+                <Setter Property="Cursor" Value="Hand"/>
+                <Setter Property="Template">
+                    <ControlTemplate>
+                        <Border Name="Track" Background="{DynamicResource SwitchTrack}" CornerRadius="8">
+                            <Ellipse Name="Knob" Width="12" Height="12" Fill="#FFFFFF"
+                                     HorizontalAlignment="Left" Margin="2,0,0,0"/>
+                        </Border>
+                    </ControlTemplate>
+                </Setter>
+                <Style Selector="^:checked /template/ Border#Track">
+                    <Setter Property="Background" Value="{DynamicResource PrimaryBtnBorder}"/>
+                </Style>
+                <Style Selector="^:checked /template/ Ellipse#Knob">
+                    <Setter Property="HorizontalAlignment" Value="Right"/>
+                    <Setter Property="Margin" Value="0,0,2,0"/>
+                </Style>
+            </ControlTheme>
+        </ResourceDictionary>
     </Application.Resources>
-  
+
     <Application.Styles>
         <FluentTheme />
 
         <!-- 弹出菜单单独放在 App 级样式：Popup 内容不属于 Window 的样式作用域，
-             全局定义后才能让下拉菜单与主界面的深色圆角卡片保持一致。 -->
+             全局定义后才能让下拉菜单与主界面卡片保持同一套主题配色。 -->
         <Style Selector="MenuFlyoutPresenter">
-            <Setter Property="Background" Value="#20252C"/>
-            <Setter Property="BorderBrush" Value="#333C47"/>
+            <Setter Property="Background" Value="{DynamicResource CardBg}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource InputBorder}"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="CornerRadius" Value="8"/>
             <Setter Property="Padding" Value="4"/>
         </Style>
         <Style Selector="MenuItem">
             <Setter Property="FontSize" Value="12"/>
-            <Setter Property="Foreground" Value="#C9D3DE"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondary}"/>
             <Setter Property="Padding" Value="10,6"/>
         </Style>
         <Style Selector="MenuItem:pointerover">
-            <Setter Property="Background" Value="#2A323B"/>
-            <Setter Property="Foreground" Value="#F3F7FA"/>
+            <Setter Property="Background" Value="{DynamicResource MenuHoverBg}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBright}"/>
         </Style>
         <Style Selector="MenuItem:pointerover /template/ Border#PART_LayoutRoot">
-            <Setter Property="Background" Value="#2A323B"/>
+            <Setter Property="Background" Value="{DynamicResource MenuHoverBg}"/>
             <Setter Property="CornerRadius" Value="5"/>
         </Style>
     </Application.Styles>

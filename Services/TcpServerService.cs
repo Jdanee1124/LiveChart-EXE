@@ -162,7 +162,7 @@ namespace LineChart.Services
                             }
                             catch (Exception ex)
                             {
-                                System.Diagnostics.Debug.WriteLine($"数据处理异常: {ex.Message}");
+                                LogService.Error($"数据处理异常: {ex.Message}");
                             }
                         }
                     }
@@ -172,7 +172,7 @@ namespace LineChart.Services
                     }
                     catch (Exception ex)
                     {
-                        System.Diagnostics.Debug.WriteLine($"数据接收中断 [{remoteEp}]: {ex.Message}");
+                        LogService.Error($"数据接收中断 [{remoteEp}]: {ex.Message}");
                         break;
                     }
                 }

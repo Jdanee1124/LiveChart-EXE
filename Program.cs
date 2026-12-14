@@ -1,4 +1,5 @@
 using Avalonia;
+using LineChart.Services;
 using System;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
@@ -33,6 +34,20 @@ namespace LineChart
         [STAThread]
         public static void Main(string[] args)
         {
+            // ========== 日志系统初始化（必须最先启动，才能记录后续所有启动流程） ==========
+            LogService.Initialize();
+
+            // 全局兜底：任何未被捕获的线程级异常，都写入运行日志，避免现场“闪退无痕迹”
+            AppDomain.CurrentDomain.UnhandledException += (_, e) =>
+                LogService.Error($"未捕获异常: {(e.ExceptionObject as Exception)?.Message ?? e.ExceptionObject?.ToString()}");
+
+            // 全局兜底：后台 Task 中未观察的异常同样记录在案
+            System.Threading.Tasks.TaskScheduler.UnobservedTaskException += (_, e) =>
+            {
+                LogService.Error($"后台任务未观察异常: {e.Exception.Message}");
+                e.SetObserved();
+            };
+
             // ========== 工业级防多开（单实例运行保护机制） ==========
             // 工业上位机防多开四大核心价值：
             // 1. 串口独占保护：防止第二个实例因抢占 COM 串口报 Access Denied；
@@ -45,18 +60,21 @@ namespace LineChart
             {
                 // 若互斥体已被持有，说明已有实例正在运行！
                 // 将后台正在运行的上位机窗口唤醒并置于顶层，然后静默退出当前多开进程
+                LogService.Warn("检测到重复启动，已唤醒已有实例，本次启动自动退出");
                 ActivateExistingWindow();
                 return;
             }
 
             try
             {
+                LogService.Info("主界面开始启动");
                 // 1. 调用 BuildAvaloniaApp() 初始化跨平台渲染引擎
                 // 2. StartWithClassicDesktopLifetime(args) 开启经典桌面生命周期（负责创建主窗口、监听退出事件、处理托盘与命令行参数）
                 BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
             }
             finally
             {
+                LogService.Info("软件已退出");
                 // 软件正常关闭退出时，显式释放系统互斥体锁
                 try
                 {

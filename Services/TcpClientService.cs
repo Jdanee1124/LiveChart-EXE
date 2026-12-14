@@ -175,7 +175,7 @@ namespace LineChart.Services
                     }
                     catch (Exception ex)
                     {
-                        System.Diagnostics.Debug.WriteLine($"客户端数据处理异常: {ex.Message}");
+                        LogService.Error($"客户端数据处理异常: {ex.Message}");
                     }
                 }
             }

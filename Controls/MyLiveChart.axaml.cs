@@ -110,9 +110,17 @@ namespace LineChart.Controls
         private bool _isFollowing = true;        // 是否开启“自动跟随最新数据”状态
         private Point _lastMousePos;             // 记录上一帧鼠标的位置，用于差量计算位移
 
+        // 报警状态记忆：只在“进入超差 / 恢复正常”的瞬间写日志，避免每个超差点都刷屏
+        private bool _upAlarmActive = false;     // 当前是否处于超上限报警状态
+        private bool _downAlarmActive = false;   // 当前是否处于超下限报警状态
+
+        // 无效数据日志节流时间：防止下位机持续发送非数字内容时把日志文件刷爆
+        private DateTime _lastInvalidDataLog = DateTime.MinValue;
+
         // 对外开放的回调事件
         public event Action? DataUpdated;               // 数据发生增量并刷新时触发
         public event Action<string>? ChartCaptured;     // 完成图表截图存盘后触发
+        public event Action? ClearRequested;            // 用户点击图表头部「清空」时触发（交由上层做二次确认）
 
         // 供外部只读查询的实时指标属性
         public int DataCount => _valueBuffer.Count;                                              // 当前内存有效点总数
@@ -130,6 +138,7 @@ namespace LineChart.Controls
             {
                 if (_isFollowing == value) return;
                 SetAndRaise(IsFollowingProperty, ref _isFollowing, value);
+                LogService.Info(value ? "图表：已开启自动跟随最新数据" : "图表：已关闭自动跟随（手动回看视角）");
                 if (value)
                 {
                     _isDragging = false;
@@ -235,7 +244,9 @@ namespace LineChart.Controls
             get => _isAutoYScale;
             set
             {
+                if (_isAutoYScale == value) return;
                 SetAndRaise(IsAutoYScaleProperty, ref _isAutoYScale, value);
+                LogService.Info(value ? "图表：已切换为微观聚焦（自动缩放）" : "图表：已切换为固定量程");
                 UpdateAutoYBtnState();
                 RedrawChart();
             }
@@ -284,16 +295,32 @@ namespace LineChart.Controls
         /// </summary>
         public void ClearData()
         {
-            Dispatcher.UIThread.Post(() =>
+            // 已在 UI 线程时直接执行，保证外部“确认清空”后指标复位顺序稳定
+            if (Dispatcher.UIThread.CheckAccess())
             {
-                _valueBuffer.Clear();       // 清空实测数值缓存
-                _timeBuffer.Clear();        // 清空时间戳缓存
-                _panX = 0;                  // 视口复位
-                IsFollowing = true;        // 恢复跟随
-                UpdateBadge();
-                RedrawChart();
-                DataUpdated?.Invoke();      // 触发更新回调
-            });
+                ClearDataCore();
+            }
+            else
+            {
+                Dispatcher.UIThread.Post(ClearDataCore);
+            }
+        }
+
+        /// <summary>
+        /// 清空折线图数据的实际执行体
+        /// </summary>
+        private void ClearDataCore()
+        {
+            _valueBuffer.Clear();       // 清空实测数值缓存
+            _timeBuffer.Clear();        // 清空时间戳缓存
+            _panX = 0;                  // 视口复位
+            _upAlarmActive = false;     // 报警状态一并复位
+            _downAlarmActive = false;
+            IsFollowing = true;        // 恢复跟随
+            UpdateBadge();
+            RedrawChart();
+            DataUpdated?.Invoke();      // 触发更新回调
+            LogService.Info("图表：已清空内存数据（历史 CSV 文件保留）");
         }
 
         /// <summary>
@@ -308,6 +335,7 @@ namespace LineChart.Controls
                 UpdateFollowPanX();         // 重新计算吸附
                 UpdateBadge();
                 RedrawChart();
+                LogService.Info("图表：视口已复位（缩放与平移已还原）");
             });
         }
 
@@ -336,7 +364,8 @@ namespace LineChart.Controls
         /// </summary>
         private void OnClearDataClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
         {
-            ClearData();
+            // 不在控件内部直接清空，先抛给上层界面弹二次确认，确认后才执行 ClearData()
+            ClearRequested?.Invoke();
         }
 
         /// <summary>
@@ -367,7 +396,17 @@ namespace LineChart.Controls
                         }
                     }
 
-                    if (newValues.Count == 0) return;
+                    if (newValues.Count == 0)
+                    {
+                        // 无法解析为数字：30 秒内只记录一次，避免异常数据流把日志刷爆
+                        if (DateTime.Now - _lastInvalidDataLog > TimeSpan.FromSeconds(30))
+                        {
+                            _lastInvalidDataLog = DateTime.Now;
+                            string preview = currentStr.Length > 80 ? currentStr.Substring(0, 80) + "..." : currentStr;
+                            LogService.Warn($"收到无法解析的数据（已忽略）: {preview}");
+                        }
+                        return;
+                    }
 
                     // 2. 为本次进入的每一个数值打上毫秒级的到达时间戳
                     var incomingTimes = new List<DateTime>();
@@ -378,6 +417,9 @@ namespace LineChart.Controls
                         _timeBuffer.Add(t);
                         incomingTimes.Add(t);
                     }
+
+                    // 2.1 上下限超差报警检测：仅在“进入报警 / 恢复正常”的瞬间落日志
+                    CheckAlarm(newValues);
 
                     // 3. 【核心第一步】：数据先安全落盘追加写入当日 CSV 文件中，保证 0 漏点
                     CSVApi.AppendPoints(ChartTitle, newValues, incomingTimes);
@@ -402,8 +444,49 @@ namespace LineChart.Controls
                     // 7. 通知上层业务刷新指标统计
                     DataUpdated?.Invoke();
                 }
-                catch { }
+                catch (Exception ex)
+                {
+                    LogService.Error($"图表数据处理异常: {ex.Message}");
+                }
             });
+        }
+
+        /// <summary>
+        /// 上下限超差报警检测
+        /// 每批新数据只比较极值，并且只在状态翻转（正常→超差、超差→正常）时写运行日志，
+        /// 既保证报警可追溯，又不会因为连续超差把日志文件撑爆。
+        /// </summary>
+        private void CheckAlarm(IReadOnlyList<double> values)
+        {
+            if (values.Count == 0) return;
+
+            double maxVal = values.Max();
+            double minVal = values.Min();
+            string cable = string.IsNullOrWhiteSpace(ChartTitle) ? "未命名线缆" : ChartTitle;
+
+            // 上限报警
+            if (!_upAlarmActive && maxVal > UpperLimit)
+            {
+                _upAlarmActive = true;
+                LogService.Warn($"【超上限报警】{cable} 实测值 {maxVal:F3} > 上限 {UpperLimit:F3}");
+            }
+            else if (_upAlarmActive && maxVal <= UpperLimit)
+            {
+                _upAlarmActive = false;
+                LogService.Info($"【上限恢复】{cable} 实测值已回到上限 {UpperLimit:F3} 以内（本批最大 {maxVal:F3}）");
+            }
+
+            // 下限报警
+            if (!_downAlarmActive && minVal < LowerLimit)
+            {
+                _downAlarmActive = true;
+                LogService.Warn($"【超下限报警】{cable} 实测值 {minVal:F3} < 下限 {LowerLimit:F3}");
+            }
+            else if (_downAlarmActive && minVal >= LowerLimit)
+            {
+                _downAlarmActive = false;
+                LogService.Info($"【下限恢复】{cable} 实测值已回到下限 {LowerLimit:F3} 以上（本批最小 {minVal:F3}）");
+            }
         }
 
         /// <summary>
@@ -719,10 +802,12 @@ namespace LineChart.Controls
                     ? $"[回看快照 对应数据时间 {visibleDataTime:HH:mm:ss}]" 
                     : $"[实时快照 对应数据时间 {visibleDataTime:HH:mm:ss}]";
 
+                LogService.Info($"截取图表成功：{fullPath} {modeTip}");
                 return (true, fullPath, $"{modeTip} 已保存至: {fileName}");
             }
             catch (Exception ex)
             {
+                LogService.Error($"截取图表失败: {ex.Message}");
                 return (false, "", $"截图失败: {ex.Message}");
             }
         }

@@ -4,7 +4,9 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using LineChart.Controls;
+using LineChart.Services;
 using LineChart.ViewModels;
+using System;
 
 namespace LineChart.Views
 {
@@ -18,6 +20,12 @@ namespace LineChart.Views
     {
         // 引用前台 XAML 中定义的折线图自定义控件实例
         private MyLiveChart? _chartControl;
+
+        // 进入单应用模式前的窗口状态，退出时用于还原
+        private WindowState _windowStateBeforeKiosk = WindowState.Normal;
+
+        // 清空确认框是否正在显示：防止重复弹窗
+        private bool _clearDialogOpen = false;
 
         /// <summary>
         /// 主窗口构造函数：初始化界面与组件
@@ -33,6 +41,7 @@ namespace LineChart.Views
         /// </summary>
         private void OnTitleBarPointerPressed(object? sender, PointerPressedEventArgs e)
         {
+            if (WindowState == WindowState.FullScreen) return;
             if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
             if (e.ClickCount != 1) return;
             if (e.Source is Visual source && source.FindAncestorOfType<Button>() != null) return;
@@ -54,6 +63,106 @@ namespace LineChart.Views
             WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
 
         /// <summary>
+        /// 主窗口关闭：记录一条退出日志，便于日志文件还原软件使用时段
+        /// </summary>
+        protected override void OnClosing(WindowClosingEventArgs e)
+        {
+            // 单应用模式下禁止常规关窗，避免现场误触退出
+            if (DataContext is MainWindowViewModel vmKiosk && vmKiosk.IsKioskMode)
+            {
+                e.Cancel = true;
+                LogService.Warn("单应用模式：已拦截窗口关闭操作（请用 Ctrl+Alt+Shift+Q 或关闭工具页开关退出）");
+                return;
+            }
+
+            LogService.Info("主窗口关闭，程序准备退出");
+            base.OnClosing(e);
+        }
+
+        /// <summary>
+        /// 应用 / 解除单应用模式（Kiosk）
+        /// 开启：窗口钉在主屏全屏置顶、禁用缩放，并安装系统按键屏蔽钩子；
+        /// 关闭：卸载钩子并还原窗口原始状态。
+        /// </summary>
+        private void ApplyKioskMode(bool enable)
+        {
+            if (enable)
+            {
+                _windowStateBeforeKiosk = WindowState;
+
+                // 先把窗口移动到主屏左上角，再切全屏，保证占据的是工控机主屏幕
+                if (WindowState == WindowState.FullScreen) WindowState = WindowState.Normal;
+                var primaryScreen = Screens.Primary ?? Screens.ScreenFromWindow(this);
+                if (primaryScreen != null)
+                {
+                    Position = primaryScreen.Bounds.Position;
+                }
+
+                WindowState = WindowState.FullScreen;
+                Topmost = true;
+                CanResize = false;
+
+                KioskService.Enable();
+                LogService.Info("单应用模式：窗口已全屏置顶并固定到主屏");
+            }
+            else
+            {
+                KioskService.Disable();
+
+                Topmost = false;
+                CanResize = true;
+                WindowState = _windowStateBeforeKiosk == WindowState.FullScreen
+                    ? WindowState.Normal
+                    : _windowStateBeforeKiosk;
+                _windowStateBeforeKiosk = WindowState.Normal;
+
+                LogService.Info("单应用模式：窗口已恢复正常显示");
+            }
+        }
+
+        /// <summary>
+        /// 清空图表前的二次确认流程
+        /// 只有用户在确认框中明确点“确定清空”后才真正清除波形；取消则不产生任何影响。
+        /// </summary>
+        private async void ConfirmAndClearAsync()
+        {
+            // 防止用户连续狂点导致叠出多个确认框
+            if (_clearDialogOpen) return;
+            _clearDialogOpen = true;
+
+            try
+            {
+                var dialog = new ConfirmDialog(
+                    "清空图表",
+                    "即将清除当前内存中的全部波形数据，并复位右下角指标。\n历史 CSV 数据文件不受影响，是否继续？",
+                    "确定清空");
+
+                bool confirmed = await dialog.ShowDialog<bool>(this);
+                if (!confirmed)
+                {
+                    LogService.Info("清空图表：用户取消了操作");
+                    return;
+                }
+
+                _chartControl?.ClearData();
+
+                if (DataContext is MainWindowViewModel vm)
+                {
+                    vm.ResetMetrics();
+                    vm.StatusMessage = "图表数据已清空（历史 CSV 保留）";
+                }
+            }
+            catch (Exception ex)
+            {
+                LogService.Error($"清空确认流程异常: {ex.Message}");
+            }
+            finally
+            {
+                _clearDialogOpen = false;
+            }
+        }
+
+        /// <summary>
         /// 窗口已在屏幕上完全展开并可见后的生命周期回调
         /// 【工业经验】：绝对不要在构造函数里做繁重的跨控件事件绑定，因为此时控件可能尚未完成尺寸测量；
         /// 在 OnOpened 中绑定事件，能 100% 确保界面组件已经就绪，不会发生空引用或尺寸为 0 的 Bug。
@@ -64,6 +173,45 @@ namespace LineChart.Views
 
             // 从 XAML 视觉树中通过 Name="ChartControl" 寻找并持有折线图控件实例
             _chartControl = this.FindControl<MyLiveChart>("ChartControl");
+
+            // ========== 单应用模式（Kiosk）事件接线 ==========
+            if (DataContext is MainWindowViewModel kioskVm)
+            {
+                // 工具页开关 / 工具菜单切换时，真正执行全屏锁定或解除
+                kioskVm.OnKioskModeChangedRequested += enable =>
+                {
+                    Avalonia.Threading.Dispatcher.UIThread.Post(() => ApplyKioskMode(enable));
+                };
+
+                // 现场紧急退出组合：Ctrl+Alt+Shift+Q
+                KioskService.EmergencyExitRequested += () =>
+                {
+                    Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+                    {
+                        if (DataContext is MainWindowViewModel v && v.IsKioskMode)
+                        {
+                            LogService.Warn("单应用模式：检测到紧急退出组合 Ctrl+Alt+Shift+Q");
+                            v.IsKioskMode = false;
+                        }
+                    });
+                };
+
+                // 上次关闭前开着单应用模式，则启动后自动恢复锁定
+                if (kioskVm.IsKioskMode)
+                {
+                    ApplyKioskMode(true);
+                }
+
+                // 菜单「登录」：切换到左侧登录页
+                var navLogin = this.FindControl<RadioButton>("NavLogin");
+                kioskVm.OnOpenLoginPageRequested += () =>
+                {
+                    Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+                    {
+                        if (navLogin != null) navLogin.IsChecked = true;
+                    });
+                };
+            }
 
             // 判断当前界面的数据上下文是否是 MainWindowViewModel，且折线图控件已成功寻得
             if (DataContext is MainWindowViewModel vm && _chartControl != null)
@@ -106,14 +254,16 @@ namespace LineChart.Views
                     });
                 };
 
-                // ========== 桥梁3：用户点击顶部“清空数据”按钮时 ==========
+                // ========== 桥梁3：菜单/工具栏“清空数据”统一走二次确认 ==========
                 vm.OnClearDataRequested += () =>
                 {
-                    Avalonia.Threading.Dispatcher.UIThread.Post(() =>
-                    {
-                        // 命令折线图清空内存缓冲区，准备接收新一批工件的测量数据
-                        _chartControl.ClearData();
-                    });
+                    Avalonia.Threading.Dispatcher.UIThread.Post(ConfirmAndClearAsync);
+                };
+
+                // 图表头部自带的「清空」按钮同样必须先确认
+                _chartControl.ClearRequested += () =>
+                {
+                    Avalonia.Threading.Dispatcher.UIThread.Post(ConfirmAndClearAsync);
                 };
 
                 // ========== 桥梁4：左下角点击“截图”完成后的状态反馈 ==========

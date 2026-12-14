@@ -51,6 +51,12 @@ namespace LineChart.Services
 
         // 模式三：串口通讯波特率（默认 9600，常见还有 115200 等）
         public int SerialBaudRate { get; set; } = 9600;
+
+        // 界面主题偏好（"Dark" 深色 / "Light" 浅色），下次启动时自动还原
+        public string Theme { get; set; } = "Dark";
+
+        // 单应用模式（Kiosk）开关：开启后全屏置顶占据主屏并屏蔽系统切换按键
+        public bool SingleAppMode { get; set; } = false;
     }
 
     /// <summary>
@@ -90,8 +96,8 @@ namespace LineChart.Services
             }
             catch (Exception ex)
             {
-                // 若读取过程发生异常（如格式损坏），在调试窗口记录日志，但不抛出异常中断软件
-                System.Diagnostics.Debug.WriteLine($"读取配置异常: {ex.Message}");
+                // 若读取过程发生异常（如格式损坏），写入运行日志，但不抛出异常中断软件
+                LogService.Error($"读取配置异常: {ex.Message}");
             }
 
             // 防呆保底：若文件不存在或读取失败，创建一个全新的默认配置对象，确保系统永远能正常启动
@@ -124,8 +130,8 @@ namespace LineChart.Services
             }
             catch (Exception ex)
             {
-                // 捕获可能的文件权限不足或磁盘已满异常，打印调试信息
-                System.Diagnostics.Debug.WriteLine($"保存配置异常: {ex.Message}");
+                // 捕获可能的文件权限不足或磁盘已满异常，写入运行日志
+                LogService.Error($"保存配置异常: {ex.Message}");
             }
         }
     }

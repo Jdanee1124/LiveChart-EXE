@@ -1,0 +1,37 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="LineChart.Views.ConfirmDialog"
+        Width="420" SizeToContent="Height" CanResize="False" ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource PanelBg}"
+        Title="确认操作">
+
+    <Border Background="{DynamicResource PanelBg}" Padding="22,18">
+        <StackPanel Orientation="Vertical" Spacing="14">
+
+            <!-- 标题 -->
+            <TextBlock Name="TitleText" Text="确认操作"
+                       Foreground="{DynamicResource TextPrimary}"
+                       FontSize="15" FontWeight="SemiBold"/>
+
+            <!-- 说明文字 -->
+            <TextBlock Name="MessageText" Text=""
+                       Foreground="{DynamicResource TextSecondary}"
+                       FontSize="12" TextWrapping="Wrap" LineHeight="19"/>
+
+            <!-- 操作按钮 -->
+            <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right" Margin="0,4,0,0">
+                <Button Name="CancelButton" Content="取消" Click="OnCancelClick"
+                        Background="{DynamicResource CardBg}"
+                        Foreground="{DynamicResource TextSecondary}"
+                        BorderBrush="{DynamicResource BorderMain}" BorderThickness="1"
+                        CornerRadius="5" Padding="16,5" FontSize="11.5" FontWeight="SemiBold"/>
+                <Button Name="ConfirmButton" Content="确定" Click="OnConfirmClick"
+                        Background="{DynamicResource DangerBoxBg}"
+                        Foreground="{DynamicResource DangerBoxText}"
+                        BorderBrush="{DynamicResource DangerBoxBorder}" BorderThickness="1"
+                        CornerRadius="5" Padding="16,5" FontSize="11.5" FontWeight="SemiBold"/>
+            </StackPanel>
+        </StackPanel>
+    </Border>
+</Window>

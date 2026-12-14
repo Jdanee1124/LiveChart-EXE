@@ -149,7 +149,7 @@ namespace LineChart.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"串口数据接收异常: {ex.Message}");
+                LogService.Error($"串口数据接收异常: {ex.Message}");
             }
         }
 

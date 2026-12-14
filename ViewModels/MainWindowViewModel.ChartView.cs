@@ -11,7 +11,7 @@ namespace LineChart.ViewModels
     /// </summary>
     public partial class MainWindowViewModel
     {
-        // 顶部右侧参数配置折叠抽屉面板是否展开（默认展开，避免启动后只有图表）
+        // 顶部右侧参数配置折叠抽屉面板是否展开（默认展开，启动后直接显示参数配置）
         [ObservableProperty]
         private bool _isSettingsOpen = true;
 
@@ -20,7 +20,6 @@ namespace LineChart.ViewModels
         public event Action? OnClearDataRequested;          // 点击清空数据时触发
         public event Action? OnToggleAutoYRequested;        // 切换微观聚焦/固定量程时触发
         public event Action? OnToggleFollowRequested;       // 切换自动跟随时触发
-        public event Action? OnCaptureChartRequested;       // 截取图表时触发
 
         /// <summary>
         /// 展开或收起“⚙️ 参数配置”抽屉面板
@@ -76,15 +75,6 @@ namespace LineChart.ViewModels
         public void ToggleFollow()
         {
             OnToggleFollowRequested?.Invoke();
-        }
-
-        /// <summary>
-        /// 数据菜单：截取当前图表画面并保存到数据目录
-        /// </summary>
-        [RelayCommand]
-        public void CaptureChart()
-        {
-            OnCaptureChartRequested?.Invoke();
         }
     }
 }

@@ -212,6 +212,13 @@ namespace LineChart.Views
                         // 单应用模式（全屏锁定）下不做分屏，避免把锁定界面挤掉
                         if (kioskVm.IsKioskMode) return;
 
+                        // 唤起并分屏时自动收起参数边栏，把宽度让给波形图
+                        if (kioskVm.IsSettingsOpen)
+                        {
+                            kioskVm.IsSettingsOpen = false;
+                            LogService.Info("唤起：参数边栏已自动收起");
+                        }
+
                         IntPtr appHandle = TryGetPlatformHandle()?.Handle ?? IntPtr.Zero;
                         if (appHandle == IntPtr.Zero)
                         {
@@ -248,7 +255,7 @@ namespace LineChart.Views
 
                         if (WindowLayoutService.ArrangeSideBySide(appHandle, targetHandle))
                         {
-                            LogService.Info("唤起分屏：左侧为被唤起页面，右侧为本程序，各占屏幕 50%");
+                            LogService.Info("唤起分屏：左侧为本程序，右侧为被唤起页面，各占屏幕 50%");
 
                             // 部分程序启动后会恢复上次保存的位置，稍后再压一次，确保最终仍是半屏
                             await Task.Delay(400);
@@ -332,16 +339,6 @@ namespace LineChart.Views
                     Avalonia.Threading.Dispatcher.UIThread.Post(ConfirmAndClearAsync);
                 };
 
-                // ========== 桥梁4：左下角点击“截图”完成后的状态反馈 ==========
-                _chartControl.ChartCaptured += msg =>
-                {
-                    Avalonia.Threading.Dispatcher.UIThread.Post(() =>
-                    {
-                        // 将截图成功并保存至 D:\MyData 的完整路径显示在窗口最底部的状态栏中
-                        vm.StatusMessage = msg;
-                    });
-                };
-
                 // ========== 桥梁6：收到“微观聚焦 / 自动跟随”切换请求时 ==========
                 vm.OnToggleAutoYRequested += () =>
                 {
@@ -356,17 +353,6 @@ namespace LineChart.Views
                     Avalonia.Threading.Dispatcher.UIThread.Post(() =>
                     {
                         if (_chartControl != null) _chartControl.IsFollowing = !_chartControl.IsFollowing;
-                    });
-                };
-
-                // ========== 桥梁7：数据菜单“截取图表” ==========
-                vm.OnCaptureChartRequested += () =>
-                {
-                    Avalonia.Threading.Dispatcher.UIThread.Post(() =>
-                    {
-                        if (_chartControl == null) return;
-                        var res = _chartControl.CaptureChartImage();
-                        vm.StatusMessage = res.Message;
                     });
                 };
 

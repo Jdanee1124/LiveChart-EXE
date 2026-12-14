@@ -4,12 +4,10 @@ using Avalonia.Controls.Shapes;
 using Avalonia.Input;
 using Avalonia.Markup.Xaml;
 using Avalonia.Media;
-using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using LineChart.Services;
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 
 namespace LineChart.Controls
@@ -119,7 +117,6 @@ namespace LineChart.Controls
 
         // 对外开放的回调事件
         public event Action? DataUpdated;               // 数据发生增量并刷新时触发
-        public event Action<string>? ChartCaptured;     // 完成图表截图存盘后触发
         public event Action? ClearRequested;            // 用户点击图表头部「清空」时触发（交由上层做二次确认）
 
         // 供外部只读查询的实时指标属性
@@ -739,86 +736,6 @@ namespace LineChart.Controls
 
             // 调度更新工艺上下限与均值辅助线（带碰撞避让算法）
             UpdateLimitLines(h, padding, currentMin, currentMax, actualH, _valueBuffer.Count > 0 ? _valueBuffer.Average() : 0, _valueBuffer.Count > 0);
-        }
-
-        /// <summary>
-        /// 精准截取折线图核心区域图像，并智能锚定当前屏幕显示的数据真实时间戳（彻底杜绝回看时截图的时间错位 Bug）
-        /// </summary>
-        public (bool Success, string FilePath, string Message) CaptureChartImage()
-        {
-            try
-            {
-                // 获取当前控件在屏幕上的物理尺寸
-                int w = (int)Math.Max(100, this.Bounds.Width);
-                int h = (int)Math.Max(100, this.Bounds.Height);
-
-                DateTime visibleDataTime;
-                bool isReview = !_isFollowing; // 手动视角即为回看模式
-
-                if (_valueBuffer.Count > 0 && _timeBuffer.Count > 0)
-                {
-                    if (_isFollowing)
-                    {
-                        // 跟随模式：取最新一个到达的数据时间戳
-                        visibleDataTime = _timeBuffer[^1];
-                    }
-                    else
-                    {
-                        // 回看模式：利用逆向物理公式算出当前视口最右侧正在展示的那一个历史点的真实时间！
-                        double canvasWidth = GetCanvasWidth();
-                        int lastVisibleIndex = (int)Math.Floor((canvasWidth - _panX) / _xStep);
-                        lastVisibleIndex = Math.Clamp(lastVisibleIndex, 0, _timeBuffer.Count - 1);
-                        visibleDataTime = _timeBuffer[lastVisibleIndex];
-                    }
-                }
-                else
-                {
-                    visibleDataTime = DateTime.Now;
-                }
-
-                // 规范化文件名：带线缆名称、年月日、时分秒
-                string safeTitle = CSVApi.GetSafeFileName(ChartTitle);
-                string timePart = visibleDataTime.ToString("HHmmss");
-                string fileName = isReview
-                    ? $"{DateTime.Now:yyyy-MM-dd}_{safeTitle}_回看{timePart}.png"
-                    : $"{DateTime.Now:yyyy-MM-dd}_{safeTitle}_{timePart}.png";
-
-                string dir = CSVApi.SaveDirectory;
-                if (!Directory.Exists(dir))
-                {
-                    Directory.CreateDirectory(dir);
-                }
-                string fullPath = System.IO.Path.Combine(dir, fileName);
-
-                // 使用 Avalonia 专属位图渲染器 RenderTargetBitmap 进行高保真截图
-                var pixelSize = new PixelSize(w, h);
-                var dpi = new Vector(96, 96);
-                using var rtb = new RenderTargetBitmap(pixelSize, dpi);
-                rtb.Render(this);
-                // 保存为标准 PNG 高清图片格式
-                rtb.Save(fullPath);
-
-                string modeTip = isReview 
-                    ? $"[回看快照 对应数据时间 {visibleDataTime:HH:mm:ss}]" 
-                    : $"[实时快照 对应数据时间 {visibleDataTime:HH:mm:ss}]";
-
-                LogService.Info($"截取图表成功：{fullPath} {modeTip}");
-                return (true, fullPath, $"{modeTip} 已保存至: {fileName}");
-            }
-            catch (Exception ex)
-            {
-                LogService.Error($"截取图表失败: {ex.Message}");
-                return (false, "", $"截图失败: {ex.Message}");
-            }
-        }
-
-        /// <summary>
-        /// 左下角“📷 截取图表”按钮点击事件
-        /// </summary>
-        public void OnCaptureChartClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
-        {
-            var res = CaptureChartImage();
-            ChartCaptured?.Invoke(res.Message);
         }
 
         /// <summary>

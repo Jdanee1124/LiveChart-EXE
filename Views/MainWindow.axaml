@@ -6,7 +6,7 @@
         x:Class="LineChart.Views.MainWindow"
         x:DataType="vm:MainWindowViewModel"
         Icon="/Assets/app.ico"
-        Title="科秒-LiveChart — 实时监测系统"
+        Title="上海科秒工业控制系统有限公司"
         Width="1080" Height="640"
         MinWidth="640" MinHeight="420"
         WindowStartupLocation="CenterScreen"
@@ -251,7 +251,7 @@
         </Style>
     </Window.Styles>
 
-    <Grid RowDefinitions="Auto,Auto,Auto,*,Auto">
+    <Grid RowDefinitions="Auto,Auto,*,Auto">
 
         <!-- ========== 自绘标题栏：左上角大图标 + 标题，右侧窗口按钮 ========== -->
         <Border Grid.Row="0" Background="{DynamicResource TitleBarBg}" BorderBrush="{DynamicResource TitleBarBorder}" BorderThickness="0,0,0,1" Padding="12,0" Height="38"
@@ -260,7 +260,7 @@
                 <StackPanel Orientation="Horizontal" Spacing="9" VerticalAlignment="Center">
                     <Image Source="/Assets/brand_scse.png" Height="20" Stretch="Uniform" VerticalAlignment="Center"
                            RenderOptions.BitmapInterpolationMode="HighQuality"/>
-                    <TextBlock Text="科秒-LiveChart — 线缆实时监测系统" Foreground="{DynamicResource TextSecondary}" FontSize="11.5"
+                    <TextBlock Text="上海科秒工业控制系统有限公司" Foreground="{DynamicResource TextSecondary}" FontSize="11.5"
                                VerticalAlignment="Center"/>
                 </StackPanel>
 
@@ -322,7 +322,6 @@
                         <MenuItem Header="查看今日 CSV" Command="{Binding ViewDataCommand}"/>
                         <MenuItem Header="打开存储目录" Command="{Binding OpenFolderCommand}"/>
                         <MenuItem Header="清空图表" Command="{Binding ClearDataCommand}"/>
-                        <MenuItem Header="截取图表" Command="{Binding CaptureChartCommand}"/>
                     </MenuItem>
 
                     <MenuItem Header="工具(T)">
@@ -352,127 +351,16 @@
             </Grid>
         </Border>
 
-        <!-- ========== 主工具栏：左侧品牌区 + 右侧状态胶囊 ========== -->
-        <Border Grid.Row="2" Background="{DynamicResource ToolbarBg}" BorderBrush="{DynamicResource ToolbarBorder}" BorderThickness="0,0,0,1" Padding="16,6">
-            <Grid VerticalAlignment="Center">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="Auto"/>
-                </Grid.ColumnDefinitions>
-                <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center" HorizontalAlignment="Left">
-                    <Image Source="/Assets/brand_scse.png" Height="32" Stretch="Uniform" VerticalAlignment="Center"
-                           RenderOptions.BitmapInterpolationMode="HighQuality"/>
-                    <Image Source="/Assets/brand_name.png" Height="20" Stretch="Uniform" VerticalAlignment="Center"
-                           Margin="0,2,0,0" RenderOptions.BitmapInterpolationMode="HighQuality"
-                           ToolTip.Tip="上海科秒工业控制系统有限公司"/>
-                </StackPanel>
 
-                <!-- 通信状态胶囊 -->
-                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="9" VerticalAlignment="Center">
-                    <TextBlock Text="通信" Foreground="{DynamicResource TextFaint}" FontSize="11" VerticalAlignment="Center"/>
-                    <Border Background="{DynamicResource PillBg}" BorderBrush="{Binding ConnectionBadgeColor}" BorderThickness="1"
-                            CornerRadius="13" Padding="11,5" VerticalAlignment="Center">
-                        <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
-                            <Ellipse Width="8" Height="8" Fill="{Binding ConnectionBadgeColor}" VerticalAlignment="Center"/>
-                            <TextBlock Text="{Binding ConnectionBadgeText}" Foreground="{Binding ConnectionBadgeColor}"
-                                       VerticalAlignment="Center" FontSize="11.5" FontWeight="SemiBold"/>
-                        </StackPanel>
-                    </Border>
-                </StackPanel>
+        <!-- 主内容区：左侧参数面板（上顶到菜单下方）+ 右侧通信胶囊与波形图 -->
+        <Grid Grid.Row="2" Margin="14,0,14,10" ColumnDefinitions="Auto,*">
 
-                <!-- 原有工具栏控件整体视觉隐藏：保留绑定和命令，不删除；限制为 0 尺寸避免影响布局 -->
-                <StackPanel IsVisible="False" Width="0" Height="0" ClipToBounds="True" Orientation="Horizontal">
-                    <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" Margin="0,3,14,3">
-                        <TextBlock Text="SHXJ-LiveChart" Foreground="{DynamicResource Accent}" FontSize="14" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,2,0"/>
-
-                        <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-                            <TextBlock Text="线缆:" Foreground="{DynamicResource TextLegacy}" FontSize="11" VerticalAlignment="Center"/>
-                            <TextBox Text="{Binding ChartTitle, Mode=TwoWay}" Width="85" Height="28" FontSize="11" VerticalContentAlignment="Center" ToolTip.Tip="当前检测线缆规格名称"/>
-                        </StackPanel>
-
-                        <ComboBox ItemsSource="{Binding CommTypes}"
-                                  SelectedItem="{Binding SelectedCommType}"
-                                  Width="130" Height="28" FontSize="11" VerticalContentAlignment="Center"/>
-
-                        <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center"
-                                    IsVisible="{Binding IsServerMode}">
-                            <TextBlock Text="服务IP:" Foreground="{DynamicResource TextLegacy}" FontSize="11" VerticalAlignment="Center"/>
-                            <TextBox Text="{Binding ServerIp, Mode=TwoWay}" Width="92" Height="28" FontSize="11" VerticalContentAlignment="Center"/>
-                            <TextBlock Text="端口:" Foreground="{DynamicResource TextLegacy}" FontSize="11" VerticalAlignment="Center"/>
-                            <TextBox Text="{Binding ServerPort, Mode=TwoWay, Converter={StaticResource SafeInt}}" Width="52" Height="28" FontSize="11" VerticalContentAlignment="Center"/>
-                        </StackPanel>
-
-                        <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center"
-                                    IsVisible="{Binding IsClientMode}">
-                            <TextBlock Text="目标IP:" Foreground="{DynamicResource TextLegacy}" FontSize="11" VerticalAlignment="Center"/>
-                            <TextBox Text="{Binding ClientTargetIp, Mode=TwoWay}" Width="92" Height="28" FontSize="11" VerticalContentAlignment="Center"/>
-                            <TextBlock Text="端口:" Foreground="{DynamicResource TextLegacy}" FontSize="11" VerticalAlignment="Center"/>
-                            <TextBox Text="{Binding ClientTargetPort, Mode=TwoWay, Converter={StaticResource SafeInt}}" Width="52" Height="28" FontSize="11" VerticalContentAlignment="Center"/>
-                        </StackPanel>
-
-                        <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center"
-                                    IsVisible="{Binding IsSerialMode}">
-                            <TextBlock Text="串口:" Foreground="{DynamicResource TextLegacy}" FontSize="11" VerticalAlignment="Center"/>
-                            <ComboBox ItemsSource="{Binding AvailableSerialPorts}"
-                                      SelectedItem="{Binding SelectedSerialPort}"
-                                      Width="75" Height="28" FontSize="11" VerticalContentAlignment="Center"/>
-                            <Button Content="🔄" FontSize="10" Padding="5,3" Background="{DynamicResource LegacyBtnBg}" Foreground="{DynamicResource TextLegacyHint}"
-                                    Command="{Binding RefreshSerialPortsCommand}" ToolTip.Tip="刷新本机可用串口列表"/>
-                            <TextBlock Text="波特率:" Foreground="{DynamicResource TextLegacy}" FontSize="11" VerticalAlignment="Center"/>
-                            <ComboBox ItemsSource="{Binding AvailableBaudRates}"
-                                      SelectedItem="{Binding SelectedBaudRate}"
-                                      Width="80" Height="28" FontSize="11" VerticalContentAlignment="Center"/>
-                        </StackPanel>
-
-                        <TextBlock Text="(通信已关闭)" Foreground="{DynamicResource LegacyGray}" FontSize="11" VerticalAlignment="Center"
-                                   IsVisible="{Binding IsNoneMode}"/>
-
-                        <Button Content="{Binding ConnectButtonText}"
-                                Classes.active="{Binding IsCommActive}"
-                                IsEnabled="{Binding CanToggleComm}"
-                                FontSize="11" FontWeight="SemiBold" Padding="12,5"
-                                Command="{Binding ToggleCommCommand}">
-                            <Button.Styles>
-                                <Style Selector="Button">
-                                    <Setter Property="Background" Value="{DynamicResource LegacyBlue}"/>
-                                    <Setter Property="Foreground" Value="White"/>
-                                </Style>
-                                <Style Selector="Button.active">
-                                    <Setter Property="Background" Value="{DynamicResource LegacyRed}"/>
-                                    <Setter Property="Foreground" Value="White"/>
-                                </Style>
-                            </Button.Styles>
-                        </Button>
-
-                        <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center" Margin="2,0,0,0">
-                            <Ellipse Width="9" Height="9" Fill="{Binding ConnectionBadgeColor}" VerticalAlignment="Center"/>
-                            <TextBlock Text="{Binding ConnectionBadgeText}" Foreground="{Binding ConnectionBadgeColor}"
-                                       VerticalAlignment="Center" FontSize="11" FontWeight="SemiBold"/>
-                        </StackPanel>
-                    </StackPanel>
-
-                    <WrapPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,3,0,3">
-                        <Button Content="⚙️ 参数配置" Background="{DynamicResource LegacyBtnBg}" Foreground="{DynamicResource TextLegacyLight}" FontSize="11" Padding="8,5" Margin="0,0,6,0"
-                                Command="{Binding ToggleSettingsCommand}" ToolTip.Tip="展开/收起参数配置面板"/>
-                        <Button Content="📊 查看数据" Background="{DynamicResource LegacyGreen}" Foreground="White" FontSize="11" Padding="8,5" Margin="0,0,6,0"
-                                Command="{Binding ViewDataCommand}" ToolTip.Tip="直接用Excel打开今日线缆数据记录"/>
-                        <Button Content="📂 打开目录" Background="{DynamicResource LegacyBtnBg3}" Foreground="{DynamicResource TextLegacyLight}" FontSize="11" Padding="8,5" Margin="0,0,6,0"
-                                Command="{Binding OpenFolderCommand}" ToolTip.Tip="打开 CSV 存储所在目录"/>
-                        <Button Content="🧹 清空图表" Background="{DynamicResource LegacyBtnBg2}" Foreground="{DynamicResource TextLegacyLight}" FontSize="11" Padding="8,5" Margin="0,0,6,0"
-                                Command="{Binding ClearDataCommand}" ToolTip.Tip="清空当前图表缓冲区"/>
-                        <Button Content="🎯 复位视口" Background="{DynamicResource LegacyBlue2}" Foreground="White" FontSize="11" Padding="8,5" Margin="0,0,0,0"
-                                Command="{Binding ResetViewCommand}" ToolTip.Tip="复位缩放与平移，开启实时跟随"/>
-                    </WrapPanel>
-                </StackPanel>
-            </Grid>
-        </Border>
-
-        <!-- ========== 主内容区：左侧参数面板 + 右侧波形图 ========== -->
-        <Grid Grid.Row="3" Margin="14,12,14,10" ColumnDefinitions="Auto,*">
+            <!-- 左侧：参数面板 / 收起窄条（从菜单下方开始，占据原品牌行区域） -->
+            <Grid Grid.Column="0" Margin="0,8,6,0">
 
             <!-- 展开状态的左侧参数面板 -->
-            <Border Grid.Column="0" Width="360" Background="{DynamicResource PanelBg}" BorderBrush="{DynamicResource BorderMain}" BorderThickness="1"
-                    CornerRadius="8" Margin="0,0,6,0" ClipToBounds="True"
+            <Border Width="360" Background="{DynamicResource PanelBg}" BorderBrush="{DynamicResource BorderMain}" BorderThickness="1"
+                    CornerRadius="8" ClipToBounds="True"
                     IsVisible="{Binding IsSettingsOpen}">
                 <Grid RowDefinitions="Auto,*">
 
@@ -522,22 +410,12 @@
                                     </StackPanel>
                                 </RadioButton>
 
-                                <RadioButton x:Name="NavMeasure" GroupName="ParamNav" Classes="paramnav"
-                                             Theme="{StaticResource ParamNavItem}" ToolTip.Tip="测量与显示">
+                                <RadioButton x:Name="NavChartParams" GroupName="ParamNav" Classes="paramnav"
+                                             Theme="{StaticResource ParamNavItem}" ToolTip.Tip="图表绘参">
                                     <StackPanel Orientation="Vertical" Spacing="3" HorizontalAlignment="Center">
                                         <Path Data="M21,6H3C1.9,6 1,6.9 1,8V16C1,17.1 1.9,18 3,18H21C22.1,18 23,17.1 23,16V8C23,6.9 22.1,6 21,6M21,16H3V8H21V16M7,10H5V14H7V10M11,10H9V14H11V10M15,10H13V14H15V10M19,10H17V14H19V10Z"
                                               Width="15" Height="15" Stretch="Uniform" HorizontalAlignment="Center"/>
-                                        <TextBlock Text="测量与显示" FontSize="9" TextWrapping="Wrap"
-                                                   TextAlignment="Center" MaxWidth="50" HorizontalAlignment="Center"/>
-                                    </StackPanel>
-                                </RadioButton>
-
-                                <RadioButton x:Name="NavThreshold" GroupName="ParamNav" Classes="paramnav"
-                                             Theme="{StaticResource ParamNavItem}" ToolTip.Tip="阈值和参考线">
-                                    <StackPanel Orientation="Vertical" Spacing="3" HorizontalAlignment="Center">
-                                        <Path Data="M3.5,18.5L9.5,12.5L13.5,16.5L22,6.92L20.59,5.5L13.5,13.5L9.5,9.5L2,17L3.5,18.5Z"
-                                              Width="15" Height="15" Stretch="Uniform" HorizontalAlignment="Center"/>
-                                        <TextBlock Text="阈值和参考线" FontSize="9" TextWrapping="Wrap"
+                                        <TextBlock Text="图表绘参" FontSize="9" TextWrapping="Wrap"
                                                    TextAlignment="Center" MaxWidth="50" HorizontalAlignment="Center"/>
                                     </StackPanel>
                                 </RadioButton>
@@ -574,7 +452,7 @@
                             </StackPanel>
                         </Border>
 
-                        <!-- 参数内容区：三个页签 + 两个动作入口 -->
+                        <!-- 参数内容区：各功能页签 + 两个动作入口 -->
                         <Grid Grid.Column="1">
 
                             <!-- 页 0：登录 / 登出 -->
@@ -735,16 +613,16 @@
                                 </StackPanel>
                             </ScrollViewer>
 
-                            <!-- 页 2：测量与显示 -->
+                            <!-- 页 2：图表绘参（线缆显示参数 + 阈值参考线，合并为一块） -->
                             <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
-                                          IsVisible="{Binding IsChecked, ElementName=NavMeasure}">
+                                          IsVisible="{Binding IsChecked, ElementName=NavChartParams}">
                                 <StackPanel Orientation="Vertical" Spacing="12" Margin="14,14,14,18">
 
                                     <StackPanel Orientation="Vertical" Spacing="3">
                                         <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                                             <Path Data="M21,6H3C1.9,6 1,6.9 1,8V16C1,17.1 1.9,18 3,18H21C22.1,18 23,17.1 23,16V8C23,6.9 22.1,6 21,6M21,16H3V8H21V16M7,10H5V14H7V10M11,10H9V14H11V10M15,10H13V14H15V10M19,10H17V14H19V10Z"
                                                   Fill="{DynamicResource Accent}" Width="15" Height="15" Stretch="Uniform" VerticalAlignment="Center"/>
-                                            <TextBlock Text="测量与显示" Foreground="{DynamicResource TextPrimary}" FontSize="14" FontWeight="SemiBold"/>
+                                            <TextBlock Text="图表绘参" Foreground="{DynamicResource TextPrimary}" FontSize="14" FontWeight="SemiBold"/>
                                         </StackPanel>
                                     </StackPanel>
 
@@ -768,33 +646,6 @@
                                             </Grid>
 
                                             <Border Height="1" Background="{DynamicResource BorderMain}"/>
-
-                                            <StackPanel Orientation="Horizontal" Spacing="7">
-                                                <Path Data="M11,9H13V7H11M12,20C7.59,20 4,16.41 4,12C4,7.59 7.59,4 12,4C16.41,4 20,7.59 20,12C20,16.41 16.41,20 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M11,17H13V11H11V17Z"
-                                                      Fill="{DynamicResource TextFaint}" Width="12" Height="12" Stretch="Uniform" VerticalAlignment="Top" Margin="0,1,0,0"/>
-                                                <TextBlock Text="量程上限用于固定全量程显示；开启图表「微观聚焦」后自动适配。" Foreground="{DynamicResource TextFaint}" FontSize="10"
-                                                           TextWrapping="Wrap" MaxWidth="210"/>
-                                            </StackPanel>
-                                        </StackPanel>
-                                    </Border>
-                                </StackPanel>
-                            </ScrollViewer>
-
-                            <!-- 页 3：阈值和参考线 -->
-                            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
-                                          IsVisible="{Binding IsChecked, ElementName=NavThreshold}">
-                                <StackPanel Orientation="Vertical" Spacing="12" Margin="14,14,14,18">
-
-                                    <StackPanel Orientation="Vertical" Spacing="3">
-                                        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                                            <Path Data="M3.5,18.5L9.5,12.5L13.5,16.5L22,6.92L20.59,5.5L13.5,13.5L9.5,9.5L2,17L3.5,18.5Z"
-                                                  Fill="{DynamicResource Accent}" Width="15" Height="15" Stretch="Uniform" VerticalAlignment="Center"/>
-                                            <TextBlock Text="阈值和参考线" Foreground="{DynamicResource TextPrimary}" FontSize="14" FontWeight="SemiBold"/>
-                                        </StackPanel>
-                                    </StackPanel>
-
-                                    <Border Classes="card" Padding="12">
-                                        <StackPanel Orientation="Vertical" Spacing="12">
 
                                             <Grid ColumnDefinitions="Auto,*,Auto">
                                                 <Ellipse Width="7" Height="7" Fill="{DynamicResource Danger}" VerticalAlignment="Center"/>
@@ -825,11 +676,6 @@
                                                     <TextBlock Text="{Binding YUnit}" Foreground="{DynamicResource TextFaint}" FontSize="10" VerticalAlignment="Center"/>
                                                 </StackPanel>
                                             </Grid>
-
-                                            <Border Height="1" Background="{DynamicResource BorderMain}"/>
-
-                                            <TextBlock Text="图表中对应：红色虚线为上下限，绿色实线为标准参考线。" Foreground="{DynamicResource TextFaint}" FontSize="10"
-                                                       TextWrapping="Wrap"/>
                                         </StackPanel>
                                     </Border>
                                 </StackPanel>
@@ -910,8 +756,8 @@
             </Border>
 
             <!-- 收起状态：窄条侧栏 -->
-            <Border Grid.Column="0" Width="44" Background="{DynamicResource PanelBg}" BorderBrush="{DynamicResource BorderMain}" BorderThickness="1"
-                    CornerRadius="8" Margin="0,0,6,0" ClipToBounds="True"
+            <Border Width="44" Background="{DynamicResource PanelBg}" BorderBrush="{DynamicResource BorderMain}" BorderThickness="1"
+                    CornerRadius="8" ClipToBounds="True"
                     IsVisible="{Binding !IsSettingsOpen}">
                 <StackPanel Orientation="Vertical" Spacing="8" Margin="0,10,0,0" HorizontalAlignment="Center">
                     <Button Theme="{StaticResource SidebarButtonTheme}" Width="34" Height="96" Padding="0"
@@ -926,22 +772,43 @@
                     </Button>
                 </StackPanel>
             </Border>
+            </Grid>
 
-            <!-- 右侧波形图卡片 -->
-            <Border Grid.Column="1" Background="{DynamicResource ChartCardBg}" BorderBrush="{DynamicResource BorderMain}" BorderThickness="1"
-                    CornerRadius="8" Margin="6,0,0,0" ClipToBounds="True">
-                <controls:MyLiveChart Name="ChartControl"
-                                      ChartTitle="{Binding ChartTitle}"
-                                      YUnit="{Binding YUnit}"
-                                      YRangeMax="{Binding YRangeMax}"
-                                      UpperLimit="{Binding UpperLimit}"
-                                      LowerLimit="{Binding LowerLimit}"
-                                      StandardValue="{Binding StandardValue}"/>
-            </Border>
+            <!-- 右侧：顶部通信胶囊 + 下方波形图 -->
+            <Grid Grid.Column="1" RowDefinitions="Auto,*">
+
+                <!-- 右上：通信状态胶囊（品牌区已移除，仅保留胶囊） -->
+                <Border Grid.Row="0" Height="44" Background="{DynamicResource ToolbarBg}"
+                        BorderBrush="{DynamicResource ToolbarBorder}" BorderThickness="0,0,0,1" Padding="16,0">
+                    <StackPanel Orientation="Horizontal" Spacing="9" VerticalAlignment="Center" HorizontalAlignment="Right">
+                        <TextBlock Text="通信" Foreground="{DynamicResource TextFaint}" FontSize="11" VerticalAlignment="Center"/>
+                        <Border Background="{DynamicResource PillBg}" BorderBrush="{Binding ConnectionBadgeColor}" BorderThickness="1"
+                                CornerRadius="13" Padding="11,5" VerticalAlignment="Center">
+                            <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
+                                <Ellipse Width="8" Height="8" Fill="{Binding ConnectionBadgeColor}" VerticalAlignment="Center"/>
+                                <TextBlock Text="{Binding ConnectionBadgeText}" Foreground="{Binding ConnectionBadgeColor}"
+                                           VerticalAlignment="Center" FontSize="11.5" FontWeight="SemiBold"/>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </Border>
+
+                <!-- 右侧波形图卡片 -->
+                <Border Grid.Row="1" Background="{DynamicResource ChartCardBg}" BorderBrush="{DynamicResource BorderMain}" BorderThickness="1"
+                        CornerRadius="8" Margin="0,12,0,0" ClipToBounds="True">
+                    <controls:MyLiveChart Name="ChartControl"
+                                          ChartTitle="{Binding ChartTitle}"
+                                          YUnit="{Binding YUnit}"
+                                          YRangeMax="{Binding YRangeMax}"
+                                          UpperLimit="{Binding UpperLimit}"
+                                          LowerLimit="{Binding LowerLimit}"
+                                          StandardValue="{Binding StandardValue}"/>
+                </Border>
+            </Grid>
         </Grid>
 
         <!-- ========== 底部状态栏 ========== -->
-        <Border Grid.Row="4" Background="{DynamicResource StatusBarBg}" BorderBrush="{DynamicResource TitleBarBorder}" BorderThickness="0,1,0,0" Padding="14,6">
+        <Border Grid.Row="3" Background="{DynamicResource StatusBarBg}" BorderBrush="{DynamicResource TitleBarBorder}" BorderThickness="0,1,0,0" Padding="14,6">
             <DockPanel LastChildFill="True">
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="20" VerticalAlignment="Center">
                     <StackPanel Orientation="Horizontal" Spacing="4">

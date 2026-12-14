@@ -17,13 +17,12 @@ namespace LineChart.Services
     /// 操作权限点（分级授权预留）
     /// 现阶段只做定义与占位，不启用实际拦截；后续按角色矩阵逐步收紧。
     /// 规划中的分级：
-    /// - 操作员（Worker）：清空图表、截取图表、查看数据
+    /// - 操作员（Worker）：清空图表、查看数据
     /// - 管理员（Admin）：以上全部 + 修改阈值/通信参数 + 单应用模式 + 账号管理
     /// </summary>
     public enum Permission
     {
         ClearChart,
-        CaptureChart,
         ViewData,
         EditThreshold,
         EditCommunication,

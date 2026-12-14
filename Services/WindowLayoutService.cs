@@ -231,7 +231,7 @@ namespace LineChart.Services
         }
 
         /// <summary>
-        /// 将目标窗口放到左半屏、本程序放到右半屏（各占 50% 工作区）。
+        /// 将本程序放到左半屏、目标窗口放到右半屏（各占 50% 工作区）。
         /// </summary>
         public static bool ArrangeSideBySide(IntPtr appWindow, IntPtr targetWindow)
         {
@@ -254,15 +254,15 @@ namespace LineChart.Services
             int totalHeight = work.Bottom - work.Top;
             int leftWidth = totalWidth / 2;
 
-            // 左半屏：被唤起的页面
-            bool targetOk = SetWindowPos(targetWindow, IntPtr.Zero, work.Left, work.Top,
+            // 左半屏：本程序
+            bool appOk = SetWindowPos(appWindow, IntPtr.Zero, work.Left, work.Top,
                 leftWidth, totalHeight, SWP_NOZORDER | SWP_SHOWWINDOW);
 
-            // 右半屏：本程序
-            bool appOk = SetWindowPos(appWindow, IntPtr.Zero, work.Left + leftWidth, work.Top,
+            // 右半屏：被唤起的页面
+            bool targetOk = SetWindowPos(targetWindow, IntPtr.Zero, work.Left + leftWidth, work.Top,
                 totalWidth - leftWidth, totalHeight, SWP_NOZORDER | SWP_SHOWWINDOW);
 
-            return targetOk && appOk;
+            return appOk && targetOk;
         }
 
         /// <summary>

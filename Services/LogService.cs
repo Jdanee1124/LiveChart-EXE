@@ -119,7 +119,14 @@ namespace LineChart.Services
                         CleanUpExpiredEntries();
                     }
 
-                    File.AppendAllText(LogFilePath, line + Environment.NewLine, Utf8WithBom);
+                    // 追加写入并强制刷盘：断电时最多丢最后一行，不会把已有日志清空或写成半截乱码
+                    using (var stream = new FileStream(LogFilePath, FileMode.Append, FileAccess.Write, FileShare.ReadWrite))
+                    using (var writer = new StreamWriter(stream, Utf8WithBom))
+                    {
+                        writer.WriteLine(line);
+                        writer.Flush();
+                        stream.Flush(true); // 绕过系统缓存，确保本条日志真正落盘
+                    }
                 }
             }
             catch
@@ -166,11 +173,29 @@ namespace LineChart.Services
 
                     if (removedCount == 0) return;
 
-                    // 先写临时文件，再替换原文件，保证任何时刻都有一份完整日志
+                    // 1. 先把保留内容完整写入临时文件并强制刷盘
                     string tempPath = LogFilePath + ".tmp";
-                    File.WriteAllLines(tempPath, keptLines, Utf8WithBom);
-                    File.Delete(LogFilePath);
-                    File.Move(tempPath, LogFilePath);
+                    using (var tempStream = new FileStream(tempPath, FileMode.Create, FileAccess.Write, FileShare.None))
+                    using (var tempWriter = new StreamWriter(tempStream, Utf8WithBom))
+                    {
+                        foreach (string kept in keptLines)
+                        {
+                            tempWriter.WriteLine(kept);
+                        }
+                        tempWriter.Flush();
+                        tempStream.Flush(true);
+                    }
+
+                    // 2. 用原子替换代替“先删后移”：任意时刻断电，日志文件要么是旧的、要么是新的，
+                    //    绝不会出现删除旧文件后尚未移入新文件导致重启后日志空白的情况。
+                    if (File.Exists(LogFilePath))
+                    {
+                        File.Replace(tempPath, LogFilePath, null);
+                    }
+                    else
+                    {
+                        File.Move(tempPath, LogFilePath);
+                    }
 
                     Write(LogLevel.Info, $"日志清理：已移除 {removedCount} 条超过 {RetentionDays} 天的历史记录");
                 }

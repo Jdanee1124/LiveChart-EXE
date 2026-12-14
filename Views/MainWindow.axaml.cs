@@ -7,6 +7,8 @@ using LineChart.Controls;
 using LineChart.Services;
 using LineChart.ViewModels;
 using System;
+using System.IO;
+using System.Threading.Tasks;
 
 namespace LineChart.Views
 {
@@ -200,6 +202,70 @@ namespace LineChart.Views
                 if (kioskVm.IsKioskMode)
                 {
                     ApplyKioskMode(true);
+                }
+
+                // 唤起成功后：找到新弹出的窗口，与主程序左右各占屏幕 50%
+                kioskVm.OnWakeTargetLaunched += targetPath =>
+                {
+                    Avalonia.Threading.Dispatcher.UIThread.Post(async () =>
+                    {
+                        // 单应用模式（全屏锁定）下不做分屏，避免把锁定界面挤掉
+                        if (kioskVm.IsKioskMode) return;
+
+                        IntPtr appHandle = TryGetPlatformHandle()?.Handle ?? IntPtr.Zero;
+                        if (appHandle == IntPtr.Zero)
+                        {
+                            LogService.Warn("唤起分屏：未获取到本程序窗口句柄，已跳过分屏");
+                            return;
+                        }
+
+                        LogService.Info("唤起分屏：正在等待被唤起的窗口出现...");
+
+                        // exe 目标按进程名精确定位；文件夹目标只认 explorer；
+                        // 其余文档/网址才走通用识别，避免误抓无关窗口
+                        bool isExe = File.Exists(targetPath) &&
+                                     string.Equals(Path.GetExtension(targetPath), ".exe", StringComparison.OrdinalIgnoreCase);
+                        string? exePath = isExe ? targetPath : null;
+                        string? expectedProcessName = Directory.Exists(targetPath) ? "explorer" : null;
+
+                        IntPtr targetHandle = await WindowLayoutService.WaitForNewWindowAsync(
+                            TimeSpan.FromSeconds(8), exePath, expectedProcessName);
+                        if (targetHandle == IntPtr.Zero)
+                        {
+                            LogService.Warn("唤起分屏：未找到被唤起的窗口，已跳过分屏");
+                            return;
+                        }
+
+                        // 先退出最大化/全屏，否则系统会覆盖我们设置的半屏尺寸
+                        if (WindowState == WindowState.Maximized || WindowState == WindowState.FullScreen)
+                        {
+                            WindowState = WindowState.Normal;
+                        }
+
+                        // 临时放宽最小尺寸限制，保证小屏也能压到半屏宽度
+                        MinWidth = 420;
+                        MinHeight = 300;
+
+                        if (WindowLayoutService.ArrangeSideBySide(appHandle, targetHandle))
+                        {
+                            LogService.Info("唤起分屏：左侧为被唤起页面，右侧为本程序，各占屏幕 50%");
+
+                            // 部分程序启动后会恢复上次保存的位置，稍后再压一次，确保最终仍是半屏
+                            await Task.Delay(400);
+                            WindowLayoutService.ArrangeSideBySide(appHandle, targetHandle);
+                        }
+                        else
+                        {
+                            LogService.Warn("唤起分屏：窗口排列失败");
+                        }
+                    });
+                };
+
+                // 工具页勾选了“随本程序启动时打开”，则开机自动唤起目标（事件已先挂好，确保也能分屏）
+                if (kioskVm.WakeOnStartup && !string.IsNullOrWhiteSpace(kioskVm.WakePath))
+                {
+                    LogService.Info("随本程序启动，自动唤起预设目标");
+                    kioskVm.LaunchWakeTarget();
                 }
 
                 // 菜单「登录」：切换到左侧登录页

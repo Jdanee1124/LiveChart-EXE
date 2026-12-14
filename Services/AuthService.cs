@@ -28,6 +28,7 @@ namespace LineChart.Services
         EditThreshold,
         EditCommunication,
         ToggleKiosk,
+        LaunchExternal,
         ManageOperators
     }
 

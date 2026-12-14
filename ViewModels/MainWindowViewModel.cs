@@ -18,9 +18,9 @@ namespace LineChart.ViewModels
     {
         // ========== 1. 线缆规格与质量公差 ==========
 
-        // 当前检测的线缆规格名称（默认“线缆1”，对应按天存盘的 CSV 文件名）
+        // 当前检测的线缆规格名称（默认“线缆”，对应按天存盘的 CSV 文件名）
         [ObservableProperty]
-        private string _chartTitle = "线缆1";
+        private string _chartTitle = "线缆";
 
         // Y 轴物理测量单位（默认“mm”，在左上角与右下角数值后展示）
         [ObservableProperty]
@@ -125,6 +125,10 @@ namespace LineChart.ViewModels
 
                 // 还原单应用模式开关（窗口打开后由 MainWindow 负责真正启用）
                 IsKioskMode = cfg.SingleAppMode;
+
+                // 还原上次填写的唤起路径与“随程序启动打开”开关
+                if (!string.IsNullOrWhiteSpace(cfg.WakePath)) WakePath = cfg.WakePath;
+                WakeOnStartup = cfg.WakeOnStartup;
             }
             finally
             {
@@ -147,7 +151,8 @@ namespace LineChart.ViewModels
                 or nameof(ServerIp) or nameof(ServerPort)
                 or nameof(ClientTargetIp) or nameof(ClientTargetPort)
                 or nameof(SelectedSerialPort) or nameof(SelectedBaudRate)
-                or nameof(ThemeName) or nameof(IsKioskMode))
+                or nameof(ThemeName) or nameof(IsKioskMode) or nameof(WakePath)
+                or nameof(WakeOnStartup))
             {
                 SaveCurrentConfig();
             }
@@ -174,7 +179,9 @@ namespace LineChart.ViewModels
                 SerialPortName = this.SelectedSerialPort,
                 SerialBaudRate = this.SelectedBaudRate,
                 Theme = this.ThemeName,
-                SingleAppMode = this.IsKioskMode
+                SingleAppMode = this.IsKioskMode,
+                WakePath = this.WakePath,
+                WakeOnStartup = this.WakeOnStartup
             };
             ConfigService.Save(cfg);
         }

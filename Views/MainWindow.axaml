@@ -6,9 +6,9 @@
         x:Class="LineChart.Views.MainWindow"
         x:DataType="vm:MainWindowViewModel"
         Icon="/Assets/app.ico"
-        Title="科秒-LiveChart — 线缆实时监测系统"
+        Title="科秒-LiveChart — 实时监测系统"
         Width="1080" Height="640"
-        MinWidth="940" MinHeight="560"
+        MinWidth="640" MinHeight="420"
         WindowStartupLocation="CenterScreen"
         ExtendClientAreaToDecorationsHint="True"
         ExtendClientAreaChromeHints="NoChrome"
@@ -326,7 +326,7 @@
                     </MenuItem>
 
                     <MenuItem Header="工具(T)">
-                        <MenuItem Header="唤起"/>
+                        <MenuItem Header="唤起" Command="{Binding LaunchWakeTargetCommand}"/>
                         <MenuItem Header="单应用模式" ToggleType="CheckBox"
                                   Command="{Binding ToggleKioskModeCommand}"
                                   IsChecked="{Binding IsKioskMode, Mode=OneWay}"/>
@@ -864,8 +864,26 @@
                                     <!-- 唤起 -->
                                     <Border Classes="card" Padding="12">
                                         <StackPanel Orientation="Vertical" Spacing="8">
-                                            <TextBlock Text="唤起：" Classes="label"/>
-                                            <TextBox Classes="param" Text=""/>
+                                            <TextBlock Text="唤起目标路径" Classes="label"/>
+                                            <TextBox Classes="param" Text="{Binding WakePath, Mode=TwoWay}"
+                                                     Watermark="例如 C:\ 或 D:\Tools\test.exe"/>
+
+                                            <Button Content="打开" HorizontalAlignment="Left" Padding="24,5"
+                                                    Background="{DynamicResource PrimaryBtnBg}" Foreground="White"
+                                                    BorderBrush="{DynamicResource PrimaryBtnBorder}" BorderThickness="1"
+                                                    CornerRadius="5" FontSize="11.5" FontWeight="SemiBold"
+                                                    Command="{Binding LaunchWakeTargetCommand}"/>
+
+                                            <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,2,0,0">
+                                                <ToggleButton Theme="{StaticResource UiSwitch}"
+                                                              IsChecked="{Binding WakeOnStartup, Mode=TwoWay}"/>
+                                                <TextBlock Text="随本程序启动时打开"
+                                                           Foreground="{DynamicResource TextMuted}" FontSize="10.5"
+                                                           VerticalAlignment="Center"/>
+                                            </StackPanel>
+
+                                            <TextBlock Text="{Binding WakeStatusText}"
+                                                       Foreground="{DynamicResource TextTertiary}" FontSize="10" TextWrapping="Wrap"/>
                                         </StackPanel>
                                     </Border>
 

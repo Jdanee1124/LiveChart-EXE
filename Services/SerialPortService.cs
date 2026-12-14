@@ -24,6 +24,10 @@ namespace LineChart.Services
         // 底层封装的 .NET 原生串口驱动对象
         private SerialPort? _serialPort;
 
+        // 静默关闭标记：Open() 内部会先做一次资源清理关闭，
+        // 此标记用于抑制这次内部关闭对外发出的“串口已关闭”假状态提示。
+        private bool _suppressStatusNotification;
+
         // 当前选中的串口号（例如 COM1, COM2）
         public string PortName { get; set; } = "COM1";
 
@@ -83,8 +87,17 @@ namespace LineChart.Services
 
             try
             {
-                // 先调用一次关闭，确保旧的端口资源被彻底释放，不留死锁句柄
-                Close();
+                // 先调用一次关闭，确保旧的端口资源被彻底释放，不留死锁句柄。
+                // 这里属于“打开前的内部清理”，必须静默执行，否则界面会闪出一条假的“串口已关闭”。
+                _suppressStatusNotification = true;
+                try
+                {
+                    Close();
+                }
+                finally
+                {
+                    _suppressStatusNotification = false;
+                }
 
                 // 实例化物理串口对象，传入端口名、波特率、校验位、数据位和停止位
                 _serialPort = new SerialPort(PortName, BaudRate, Parity, DataBits, StopBits)
@@ -177,10 +190,18 @@ namespace LineChart.Services
             finally
             {
                 _serialPort = null;
-                IsOpenChanged?.Invoke(false);
+
+                // 打开前的内部清理不对外发“已关闭”状态，避免界面和日志出现假记录
+                if (!_suppressStatusNotification)
+                {
+                    IsOpenChanged?.Invoke(false);
+                }
             }
 
-            StatusChanged?.Invoke($"串口 [{PortName}] 已关闭", false);
+            if (!_suppressStatusNotification)
+            {
+                StatusChanged?.Invoke($"串口 [{PortName}] 已关闭", false);
+            }
         }
 
         /// <summary>

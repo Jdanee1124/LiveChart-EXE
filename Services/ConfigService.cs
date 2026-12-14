@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Text;
 using System.Text.Json;
 
 namespace LineChart.Services
@@ -57,6 +58,12 @@ namespace LineChart.Services
 
         // 单应用模式（Kiosk）开关：开启后全屏置顶占据主屏并屏蔽系统切换按键
         public bool SingleAppMode { get; set; } = false;
+
+        // 工具菜单「唤起」的目标路径：可以是文件夹、exe/文档，或 http(s) 网址
+        public string WakePath { get; set; } = "";
+
+        // 是否在本程序启动时自动唤起上面的目标
+        public bool WakeOnStartup { get; set; } = false;
     }
 
     /// <summary>
@@ -69,6 +76,9 @@ namespace LineChart.Services
         // 配置文件存放路径：锁定在软件当前 EXE 同级目录下的 config.json 文件，保证软件移动到哪配方跟到哪
         private static readonly string ConfigPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "config.json");
 
+        // 配置文件写入用的临时文件：先写满临时文件并刷盘，再原子替换正式文件，防止断电写出半截 JSON
+        private static readonly string ConfigTempPath = ConfigPath + ".tmp";
+
         // 独占文件互斥线程锁：防止高频多线程同时读写 config.json 导致文件损坏
         private static readonly object FileLock = new();
 
@@ -80,18 +90,19 @@ namespace LineChart.Services
         {
             try
             {
-                // 1. 检查磁盘根目录下是否存在 config.json 历史配置文件
-                if (File.Exists(ConfigPath))
+                // 1. 优先读取正式配置文件
+                var cfg = TryReadConfig(ConfigPath);
+                if (cfg != null)
                 {
-                    // 2. 读取文件中的全部纯文本 JSON 字符串
-                    string json = File.ReadAllText(ConfigPath);
+                    return cfg;
+                }
 
-                    // 3. 将 JSON 文本反序列化还原为 AppConfig 内存对象
-                    var cfg = JsonSerializer.Deserialize<AppConfig>(json);
-                    if (cfg != null)
-                    {
-                        return cfg;
-                    }
+                // 2. 正式文件缺失/损坏时，尝试用上次断电遗留的临时文件兜底恢复
+                cfg = TryReadConfig(ConfigTempPath);
+                if (cfg != null)
+                {
+                    LogService.Warn("检测到 config.json 缺失或损坏，已使用 config.json.tmp 恢复配置");
+                    return cfg;
                 }
             }
             catch (Exception ex)
@@ -105,7 +116,30 @@ namespace LineChart.Services
         }
 
         /// <summary>
+        /// 尝试读取并反序列化指定配置文件；不存在或格式不合法时返回 null
+        /// </summary>
+        private static AppConfig? TryReadConfig(string path)
+        {
+            try
+            {
+                if (!File.Exists(path)) return null;
+
+                string json = File.ReadAllText(path);
+                if (string.IsNullOrWhiteSpace(json)) return null;
+
+                return JsonSerializer.Deserialize<AppConfig>(json);
+            }
+            catch (Exception ex)
+            {
+                // 单个文件损坏不能中断整体加载流程，否则永远轮不到临时文件兜底
+                LogService.Warn($"配置文件 {Path.GetFileName(path)} 解析失败: {ex.Message}");
+                return null;
+            }
+        }
+
+        /// <summary>
         /// 将当前内存中的最新参数持久化保存到磁盘
+        /// 采用“临时文件 + 强制刷盘 + 原子替换”三步，杜绝写到一半断电导致配置清空。
         /// </summary>
         /// <param name="config">当前界面最新的配置对象</param>
         public static void Save(AppConfig config)
@@ -124,8 +158,18 @@ namespace LineChart.Services
                     // 将配置对象序列化为格式化好的字符串
                     string json = JsonSerializer.Serialize(config, options);
 
-                    // 安全覆写到磁盘文件中
-                    File.WriteAllText(ConfigPath, json);
+                    // 1. 先把完整内容写入临时文件，并强制刷新到物理磁盘
+                    using (var stream = new FileStream(ConfigTempPath, FileMode.Create, FileAccess.Write, FileShare.None))
+                    using (var writer = new StreamWriter(stream, new UTF8Encoding(false)))
+                    {
+                        writer.Write(json);
+                        writer.Flush();
+                        stream.Flush(true); // 绕过系统缓存，确保真正落盘
+                    }
+
+                    // 2. 磁盘上已有一份完整的新配置，再原子替换正式文件。
+                    //    任何时刻断电，正式文件要么是旧配置、要么是新配置，不会出现半截空白文件。
+                    File.Move(ConfigTempPath, ConfigPath, true);
                 }
             }
             catch (Exception ex)

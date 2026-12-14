@@ -4,6 +4,8 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using LineChart.Services;
 using System;
+using System.Diagnostics;
+using System.IO;
 
 namespace LineChart.ViewModels
 {
@@ -21,6 +23,18 @@ namespace LineChart.ViewModels
         [ObservableProperty]
         private bool _isKioskMode = false;
 
+        // 工具「唤起」的目标路径：文件夹 / exe / 文档 / http(s) 网址均可
+        [ObservableProperty]
+        private string _wakePath = "";
+
+        // 是否随本程序启动自动唤起目标（由工具页开关控制）
+        [ObservableProperty]
+        private bool _wakeOnStartup = false;
+
+        // 唤起执行结果提示：直接显示在工具页卡片内，未执行时保持空白不占视觉
+        [ObservableProperty]
+        private string _wakeStatusText = "";
+
         // 视图菜单「深色」勾选状态
         public bool IsDarkTheme => ThemeName == "Dark";
 
@@ -29,6 +43,9 @@ namespace LineChart.ViewModels
 
         // 单应用模式开关变化时触发（MainWindow 负责真正全屏锁定/解除）
         public event Action<bool>? OnKioskModeChangedRequested;
+
+        // 唤起外部目标成功后触发（携带目标路径，MainWindow 负责查找新窗口并做左右分屏）
+        public event Action<string>? OnWakeTargetLaunched;
 
         /// <summary>
         /// 主题名称变化时：立即切换全局主题变体，并刷新两个菜单勾选状态
@@ -86,6 +103,107 @@ namespace LineChart.ViewModels
             if (!_isInitializing)
             {
                 LogService.Info($"界面主题切换为：{(variant == ThemeVariant.Light ? "浅色" : "深色")}");
+            }
+        }
+
+        /// <summary>
+        /// 工具菜单 / 工具页「打开」：按填写的路径唤起目标
+        /// 文件夹走资源管理器，文件交给系统默认关联程序，http(s) 走默认浏览器。
+        /// </summary>
+        [RelayCommand]
+        public void LaunchWakeTarget()
+        {
+            // 去掉首尾空白与用户可能粘贴进来的引号
+            string raw = (WakePath ?? "").Trim().Trim('"');
+            if (string.IsNullOrWhiteSpace(raw))
+            {
+                WakeStatusText = "请先填写要打开的路径";
+                StatusMessage = "唤起失败：请先填写要打开的路径";
+                LogService.Warn("唤起目标为空，已忽略");
+                return;
+            }
+
+            // 支持 %USERPROFILE% 等环境变量写法
+            string target = Environment.ExpandEnvironmentVariables(raw);
+
+            // 记录启动前的窗口快照，用于稍后识别被唤起的那个新窗口
+            WindowLayoutService.BeginTracking();
+
+            try
+            {
+                // 唯一实例保护：exe 目标已在运行时，只把已有窗口切到前台，绝不再启动第二个实例
+                if (File.Exists(target) &&
+                    string.Equals(Path.GetExtension(target), ".exe", StringComparison.OrdinalIgnoreCase))
+                {
+                    string processName = Path.GetFileNameWithoutExtension(target);
+                    if (WindowLayoutService.IsProcessRunning(processName))
+                    {
+                        bool activated = WindowLayoutService.TryActivateExistingProcess(processName);
+
+                        string message = activated
+                            ? $"程序已在运行，已切换显示：{target}"
+                            : $"程序已在运行（暂未找到窗口），未重复启动：{target}";
+
+                        WakeStatusText = message;
+                        StatusMessage = message;
+                        LogService.Info($"唤起：{message}");
+
+                        // 复用已有窗口时同样走分屏，让窗口落到半屏位置
+                        OnWakeTargetLaunched?.Invoke(target);
+                        return;
+                    }
+                }
+
+                if (Directory.Exists(target))
+                {
+                    // 文件夹：直接 ShellExecute 打开。
+                    // 不能写成 explorer.exe "C:\"，尾随反斜杠会把后面的引号转义掉，导致打不开。
+                    Process.Start(new ProcessStartInfo
+                    {
+                        FileName = target,
+                        UseShellExecute = true
+                    });
+                }
+                else if (File.Exists(target))
+                {
+                    // 文件（exe、pdf、txt、图片等）：交给 Windows 默认关联程序
+                    Process.Start(new ProcessStartInfo
+                    {
+                        FileName = target,
+                        WorkingDirectory = Path.GetDirectoryName(target) ?? "",
+                        UseShellExecute = true
+                    });
+                }
+                else if (Uri.TryCreate(target, UriKind.Absolute, out var uri) &&
+                         (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps))
+                {
+                    // 网址：交给默认浏览器
+                    Process.Start(new ProcessStartInfo
+                    {
+                        FileName = target,
+                        UseShellExecute = true
+                    });
+                }
+                else
+                {
+                    WakeStatusText = $"路径不存在：{target}";
+                    StatusMessage = $"唤起失败：路径不存在 {target}";
+                    LogService.Warn($"唤起失败：路径不存在 {target}");
+                    return;
+                }
+
+                WakeStatusText = $"已唤起：{target}";
+                StatusMessage = $"已唤起：{target}";
+                LogService.Info($"唤起目标：{target}");
+
+                // 通知界面层：尝试把目标窗口与本程序左右各占一半
+                OnWakeTargetLaunched?.Invoke(target);
+            }
+            catch (Exception ex)
+            {
+                WakeStatusText = $"唤起失败：{ex.Message}";
+                StatusMessage = $"唤起失败：{ex.Message}";
+                LogService.Error($"唤起目标异常 [{target}]: {ex.Message}");
             }
         }
 

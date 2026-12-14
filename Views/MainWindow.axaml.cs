@@ -126,6 +126,34 @@ namespace LineChart.Views
                     });
                 };
 
+                // ========== 桥梁6：收到“微观聚焦 / 自动跟随”切换请求时 ==========
+                vm.OnToggleAutoYRequested += () =>
+                {
+                    Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+                    {
+                        if (_chartControl != null) _chartControl.IsAutoYScale = !_chartControl.IsAutoYScale;
+                    });
+                };
+
+                vm.OnToggleFollowRequested += () =>
+                {
+                    Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+                    {
+                        if (_chartControl != null) _chartControl.IsFollowing = !_chartControl.IsFollowing;
+                    });
+                };
+
+                // ========== 桥梁7：数据菜单“截取图表” ==========
+                vm.OnCaptureChartRequested += () =>
+                {
+                    Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+                    {
+                        if (_chartControl == null) return;
+                        var res = _chartControl.CaptureChartImage();
+                        vm.StatusMessage = res.Message;
+                    });
+                };
+
                 // ========== 桥梁5：图表数据产生跳变刷新后的指标统计联动 ==========
                 _chartControl.DataUpdated += () =>
                 {

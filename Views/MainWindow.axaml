@@ -301,9 +301,9 @@
 
                     <MenuItem Header="视图(V)">
                         <MenuItem Header="参数配置面板显隐" Command="{Binding ToggleSettingsCommand}"/>
-                        <MenuItem Header="复位视口"/>
-                        <MenuItem Header="微观聚焦"/>
-                        <MenuItem Header="自动跟随状态"/>
+                        <MenuItem Header="复位视口" Command="{Binding ResetViewCommand}"/>
+                        <MenuItem Header="微观聚焦" Command="{Binding ToggleAutoYCommand}"/>
+                        <MenuItem Header="自动跟随状态" Command="{Binding ToggleFollowCommand}"/>
                         <MenuItem Header="主题">
                             <MenuItem Header="深色"/>
                             <MenuItem Header="浅色"/>
@@ -311,17 +311,17 @@
                     </MenuItem>
 
                     <MenuItem Header="通信(C)">
-                        <MenuItem Header="通信模式选择"/>
-                        <MenuItem Header="启动/停止"/>
-                        <MenuItem Header="刷新串口"/>
-                        <MenuItem Header="IP/端口/波特率设置"/>
+                        <MenuItem Header="通信模式选择" Command="{Binding ToggleSettingsCommand}"/>
+                        <MenuItem Header="启动/停止" Command="{Binding ToggleCommCommand}"/>
+                        <MenuItem Header="刷新串口" Command="{Binding RefreshSerialPortsCommand}"/>
+                        <MenuItem Header="IP/端口/波特率设置" Command="{Binding ToggleSettingsCommand}"/>
                     </MenuItem>
 
                     <MenuItem Header="数据(D)">
-                        <MenuItem Header="查看今日 CSV"/>
-                        <MenuItem Header="打开存储目录"/>
-                        <MenuItem Header="清空图表"/>
-                        <MenuItem Header="截取图表"/>
+                        <MenuItem Header="查看今日 CSV" Command="{Binding ViewDataCommand}"/>
+                        <MenuItem Header="打开存储目录" Command="{Binding OpenFolderCommand}"/>
+                        <MenuItem Header="清空图表" Command="{Binding ClearDataCommand}"/>
+                        <MenuItem Header="截取图表" Command="{Binding CaptureChartCommand}"/>
                     </MenuItem>
 
                     <MenuItem Header="工具(T)">
@@ -336,6 +336,7 @@
 
                     <MenuItem Header="帮助(H)">
                         <MenuItem Header="Readme"/>
+                        <MenuItem Header="日志"/>
                     </MenuItem>
                 </Menu>
 
@@ -871,7 +872,8 @@
                                             </StackPanel>
                                             <Button Grid.Column="2" Content="打开" Padding="10,4" FontSize="10"
                                                     Background="#2A313A" Foreground="#C9D3DE" BorderBrush="#3A4350" BorderThickness="1"
-                                                    CornerRadius="4" VerticalAlignment="Center"/>
+                                                    CornerRadius="4" VerticalAlignment="Center"
+                                                    Command="{Binding OpenFolderCommand}"/>
                                         </Grid>
                                     </Border>
                                 </StackPanel>

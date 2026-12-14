@@ -60,6 +60,10 @@ namespace LineChart.Controls
         public static readonly DirectProperty<MyLiveChart, bool> IsAutoYScaleProperty =
             AvaloniaProperty.RegisterDirect<MyLiveChart, bool>(nameof(IsAutoYScale), o => o.IsAutoYScale, (o, v) => o.IsAutoYScale = v);
 
+        // 是否开启“自动跟随最新数据”属性（供界面胶囊开关双向绑定）
+        public static readonly DirectProperty<MyLiveChart, bool> IsFollowingProperty =
+            AvaloniaProperty.RegisterDirect<MyLiveChart, bool>(nameof(IsFollowing), o => o.IsFollowing, (o, v) => o.IsFollowing = v);
+
         // ========== 2. 内部私有业务状态字段 ==========
 
         private object dataInput = 0.0;
@@ -114,7 +118,27 @@ namespace LineChart.Controls
         public int DataCount => _valueBuffer.Count;                                              // 当前内存有效点总数
         public double AverageValue => _valueBuffer.Count > 0 ? _valueBuffer.Average() : 0;       // 当前所有点的数学平均值
         public double LatestValue => _valueBuffer.Count > 0 ? _valueBuffer[^1] : 0;              // 最新到达的一个实测值
-        public bool IsFollowing => _isFollowing;                                                 // 当前是否处于自动跟随状态
+
+        /// <summary>
+        /// 自动跟随最新数据开关（供图表头部“自动跟随”胶囊开关双向绑定）
+        /// 打开时立即把视口吸附到最新数据；关闭时停留在当前回看位置。
+        /// </summary>
+        public bool IsFollowing
+        {
+            get => _isFollowing;
+            set
+            {
+                if (_isFollowing == value) return;
+                SetAndRaise(IsFollowingProperty, ref _isFollowing, value);
+                if (value)
+                {
+                    _isDragging = false;
+                    UpdateFollowPanX();
+                }
+                UpdateBadge();
+                RedrawChart();
+            }
+        }
 
         /// <summary>
         /// 折线图控件构造函数
@@ -265,7 +289,7 @@ namespace LineChart.Controls
                 _valueBuffer.Clear();       // 清空实测数值缓存
                 _timeBuffer.Clear();        // 清空时间戳缓存
                 _panX = 0;                  // 视口复位
-                _isFollowing = true;        // 恢复跟随
+                IsFollowing = true;        // 恢复跟随
                 UpdateBadge();
                 RedrawChart();
                 DataUpdated?.Invoke();      // 触发更新回调
@@ -280,7 +304,7 @@ namespace LineChart.Controls
             Dispatcher.UIThread.Post(() =>
             {
                 _xStep = 25.0;              // 间距恢复默认 25px
-                _isFollowing = true;        // 恢复自动跟随
+                IsFollowing = true;        // 恢复自动跟随
                 UpdateFollowPanX();         // 重新计算吸附
                 UpdateBadge();
                 RedrawChart();
@@ -881,7 +905,7 @@ namespace LineChart.Controls
 
             // 以鼠标位置为锚点重新结算 _panX，保证放缩时鼠标下的数据点位置纹丝不动！
             _panX = currentPos.X - (currentPos.X - _panX) * (_xStep / oldXStep);
-            _isFollowing = false; // 用户主动滚动滚轮放大时，自动切为手动视角，暂停吸附跟随
+            IsFollowing = false; // 用户主动滚动滚轮放大时，自动切为手动视角，暂停吸附跟随
 
             UpdateBadge();
             RedrawChart();
@@ -902,7 +926,7 @@ namespace LineChart.Controls
                 // 捕获鼠标指针，防止拖拽过快甩出窗口导致事件丢失
                 e.Pointer.Capture(this);
                 e.Handled = true;
-                _isFollowing = false; // 拖拽时立即暂停自动跟随，方便工人仔细检查历史波形
+                IsFollowing = false; // 拖拽时立即暂停自动跟随，方便工人仔细检查历史波形
                 UpdateBadge();
             }
         }
@@ -945,7 +969,7 @@ namespace LineChart.Controls
                 // 自动恢复【跟随中】模式，省去用户再去手动点一次“复位视角”按钮的繁琐。
                 if (Math.Abs(_panX - targetPanX) < 50)
                 {
-                    _isFollowing = true;
+                    IsFollowing = true;
                     _panX = targetPanX;
                 }
                 UpdateBadge();

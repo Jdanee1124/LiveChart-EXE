@@ -1,10 +1,8 @@
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
-using Avalonia.Data.Core.Plugins;
 using Avalonia.Markup.Xaml;
 using LineChart.ViewModels;
 using LineChart.Views;
-using System.Linq;
 
 namespace LineChart
 {
@@ -33,18 +31,6 @@ namespace LineChart
             // 判断当前程序是否以标准的“桌面窗口模式”运行（区别于移动端或嵌入式无头模式）
             if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
             {
-                // 【工业避坑点】：移除 Avalonia 原生多余的数据验证插件
-                // 微软官方的 CommunityToolkit.Mvvm 库已经自带了严密的属性校验机制；
-                // 如果不移除 Avalonia 默认的 DataAnnotations 插件，两者会在界面输入框上打架，产生重复报红或重复抛异常的 Bug。
-                var dataValidationPluginsToRemove =
-                    BindingPlugins.DataValidators.OfType<DataAnnotationsValidationPlugin>().ToArray();
-
-                // 遍历并彻底注销重复的验证插件，保证属性校验纯净高效
-                foreach (var plugin in dataValidationPluginsToRemove)
-                {
-                    BindingPlugins.DataValidators.Remove(plugin);
-                }
-
                 // 创建主窗口 MainWindow，并为其装配数据核心（DataContext = MainWindowViewModel）
                 // 这一步正是经典 MVVM 架构中 View（视图）与 ViewModel（视图模型）产生物理绑定的“交钥匙时刻”
                 desktop.MainWindow = new MainWindow

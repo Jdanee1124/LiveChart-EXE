@@ -11,7 +11,7 @@
         MinWidth="640" MinHeight="420"
         WindowStartupLocation="CenterScreen"
         ExtendClientAreaToDecorationsHint="True"
-        ExtendClientAreaChromeHints="NoChrome"
+        WindowDecorations="None"
         ExtendClientAreaTitleBarHeightHint="-1"
         Background="{DynamicResource WindowBackgroundBrush}">
 
@@ -479,13 +479,13 @@
                                             <StackPanel Orientation="Vertical" Spacing="4">
                                                 <TextBlock Classes="label" Text="用户名"/>
                                                 <TextBox Classes="param" Text="{Binding LoginUserName, Mode=TwoWay}"
-                                                         Watermark="worker / admin"/>
+                                                         PlaceholderText="worker / admin"/>
                                             </StackPanel>
 
                                             <StackPanel Orientation="Vertical" Spacing="4">
                                                 <TextBlock Classes="label" Text="密码"/>
                                                 <TextBox Classes="param" Text="{Binding LoginPassword, Mode=TwoWay}"
-                                                         PasswordChar="●" Watermark="请输入密码"/>
+                                                         PasswordChar="●" PlaceholderText="请输入密码"/>
                                             </StackPanel>
 
                                             <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,2,0,0"
@@ -731,7 +731,7 @@
                                         <StackPanel Orientation="Vertical" Spacing="8">
                                             <TextBlock Text="唤起目标路径" Classes="label"/>
                                             <TextBox Classes="param" Text="{Binding WakePath, Mode=TwoWay}"
-                                                     Watermark="例如 C:\ 或 D:\Tools\test.exe"/>
+                                                     PlaceholderText="例如 C:\ 或 D:\Tools\test.exe"/>
 
                                             <Button Content="打开" HorizontalAlignment="Left" Padding="24,5"
                                                     Background="{DynamicResource PrimaryBtnBg}" Foreground="White"

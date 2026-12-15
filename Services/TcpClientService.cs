@@ -154,8 +154,35 @@ namespace LineChart.Services
             // 只要网线连着且服务未停，循环读取
             while (!token.IsCancellationRequested && client.Connected && _isRunning)
             {
-                // 异步读取网络到达的二进制字节
-                int bytesRead = await stream.ReadAsync(buffer, 0, buffer.Length, token);
+                int bytesRead;
+
+                // 主动停止或套接字被释放时，ReadAsync 会抛异常。
+                // 必须在循环内就地消化，否则会变成“未观察任务异常”写进日志，
+                // 长期反复连接/断开会让日志堆满误导性的错误记录。
+                try
+                {
+                    // 异步读取网络到达的二进制字节
+                    bytesRead = await stream.ReadAsync(buffer, 0, buffer.Length, token);
+                }
+                catch (OperationCanceledException)
+                {
+                    // 用户主动点击停止，正常退出
+                    break;
+                }
+                catch (Exception ex) when (!token.IsCancellationRequested && _isRunning
+                                           && ex is IOException or ObjectDisposedException or SocketException)
+                {
+                    // 非主动停止的读取中断：网线松脱、对端重启或强制重置，交给外层走正常断线重连
+                    StatusChanged?.Invoke($"连接已中断 [{TargetIp}:{TargetPort}]: {ex.Message}", false);
+                    ConnectedChanged?.Invoke(false);
+                    break;
+                }
+                catch (Exception)
+                {
+                    // 主动停止引发的 IO 中止，静默退出，不写日志
+                    break;
+                }
+
                 if (bytesRead == 0)
                 {
                     // 【工业底层物理真相】：TCP 中 ReadAsync 返回 0，代表服务端主动发起了 FIN 包关闭了连接

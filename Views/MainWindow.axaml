@@ -216,6 +216,38 @@
             <Setter Property="Foreground" Value="{DynamicResource TextBody}"/>
         </Style>
 
+        <!-- 通讯连接页顶部的两个切换按钮：通讯连接 / PLC连接 -->
+        <Style Selector="Button.segbtn">
+            <Setter Property="Background" Value="{DynamicResource InputBg}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource InputBorder}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondary}"/>
+            <Setter Property="FontSize" Value="11.5"/>
+            <Setter Property="Padding" Value="14,6"/>
+            <Setter Property="CornerRadius" Value="5"/>
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="Button.segbtn.active">
+            <Setter Property="Background" Value="{DynamicResource PrimaryBtnBg}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource PrimaryBtnBorder}"/>
+            <Setter Property="Foreground" Value="White"/>
+        </Style>
+
+        <!-- 参数不可用时的置灰效果 -->
+        <Style Selector="StackPanel.field:disabled">
+            <Setter Property="Opacity" Value="0.4"/>
+        </Style>
+        <Style Selector="TextBox:disabled">
+            <Setter Property="Opacity" Value="0.4"/>
+        </Style>
+        <Style Selector="ComboBox:disabled">
+            <Setter Property="Opacity" Value="0.4"/>
+        </Style>
+        <Style Selector="Button:disabled">
+            <Setter Property="Opacity" Value="0.45"/>
+        </Style>
+
         <!-- 导航图标与文字的选中态 -->
         <Style Selector="RadioButton.paramnav Path">
             <Setter Property="Fill" Value="{DynamicResource IconNav}"/>
@@ -524,6 +556,17 @@
                                         </StackPanel>
                                     </StackPanel>
 
+                                    <!-- 参数页切换：通讯连接 / PLC连接 -->
+                                    <Grid ColumnDefinitions="*,8,*">
+                                        <Button Grid.Column="0" Classes="segbtn" Classes.active="{Binding IsCommTabSelected}"
+                                                Content="通讯连接" Command="{Binding SelectCommTabCommand}"/>
+                                        <Button Grid.Column="2" Classes="segbtn" Classes.active="{Binding IsPlcTabSelected}"
+                                                Content="PLC连接" Command="{Binding SelectPlcTabCommand}"/>
+                                    </Grid>
+
+                                    <!-- 通讯连接：当前页参数 -->
+                                    <StackPanel Orientation="Vertical" Spacing="12" IsVisible="{Binding IsCommTabSelected}">
+
                                     <!-- 通信控制 -->
                                     <Border Classes="card" Padding="12">
                                         <Grid ColumnDefinitions="*,Auto" VerticalAlignment="Center">
@@ -553,29 +596,41 @@
                                     <Border Classes="card" Padding="12">
                                         <StackPanel Orientation="Vertical" Spacing="10">
 
-                                            <StackPanel Orientation="Vertical" Spacing="4">
-                                                <TextBlock Classes="label" Text="通信模式"/>
-                                                <ComboBox Classes="param" ItemsSource="{Binding CommTypes}" SelectedItem="{Binding SelectedCommType}"/>
-                                            </StackPanel>
+                                            <Grid ColumnDefinitions="*,10,*">
+                                                <StackPanel Grid.Column="0" Orientation="Vertical" Spacing="4">
+                                                    <TextBlock Classes="label" Text="通信模式"/>
+                                                    <ComboBox Classes="param" ItemsSource="{Binding CommTypes}" SelectedItem="{Binding SelectedCommType}"/>
+                                                </StackPanel>
+                                                <StackPanel Grid.Column="2" Orientation="Vertical" Spacing="4" Classes="field"
+                                                            IsEnabled="{Binding CanToggleComm}">
+                                                    <TextBlock Classes="label" Text="对象数量"/>
+                                                    <ComboBox Classes="param" ItemsSource="{Binding CommObjectCounts}"
+                                                              SelectedItem="{Binding CommObjectCount}"/>
+                                                </StackPanel>
+                                            </Grid>
 
                                             <Border Height="1" Background="{DynamicResource BorderMain}"/>
 
                                             <TextBlock Text="网络参数" Foreground="{DynamicResource IconNav}" FontSize="10" FontWeight="SemiBold"/>
 
                                             <Grid ColumnDefinitions="*,10,*" RowDefinitions="Auto,8,Auto">
-                                                <StackPanel Grid.Row="0" Grid.Column="0" Orientation="Vertical" Spacing="4">
+                                                <StackPanel Grid.Row="0" Grid.Column="0" Orientation="Vertical" Spacing="4" Classes="field"
+                                                            IsEnabled="{Binding IsServerMode}">
                                                     <TextBlock Classes="label" Text="服务端 IP"/>
                                                     <TextBox Classes="param" Text="{Binding ServerIp, Mode=TwoWay}"/>
                                                 </StackPanel>
-                                                <StackPanel Grid.Row="0" Grid.Column="2" Orientation="Vertical" Spacing="4">
+                                                <StackPanel Grid.Row="0" Grid.Column="2" Orientation="Vertical" Spacing="4" Classes="field"
+                                                            IsEnabled="{Binding IsServerMode}">
                                                     <TextBlock Classes="label" Text="服务端端口"/>
                                                     <TextBox Classes="param" Text="{Binding ServerPort, Mode=TwoWay, Converter={StaticResource SafeInt}}"/>
                                                 </StackPanel>
-                                                <StackPanel Grid.Row="2" Grid.Column="0" Orientation="Vertical" Spacing="4">
+                                                <StackPanel Grid.Row="2" Grid.Column="0" Orientation="Vertical" Spacing="4" Classes="field"
+                                                            IsEnabled="{Binding IsClientMode}">
                                                     <TextBlock Classes="label" Text="目标 IP"/>
                                                     <TextBox Classes="param" Text="{Binding ClientTargetIp, Mode=TwoWay}"/>
                                                 </StackPanel>
-                                                <StackPanel Grid.Row="2" Grid.Column="2" Orientation="Vertical" Spacing="4">
+                                                <StackPanel Grid.Row="2" Grid.Column="2" Orientation="Vertical" Spacing="4" Classes="field"
+                                                            IsEnabled="{Binding IsClientMode}">
                                                     <TextBlock Classes="label" Text="目标端口"/>
                                                     <TextBox Classes="param" Text="{Binding ClientTargetPort, Mode=TwoWay, Converter={StaticResource SafeInt}}"/>
                                                 </StackPanel>
@@ -586,7 +641,8 @@
                                             <TextBlock Text="串口参数" Foreground="{DynamicResource IconNav}" FontSize="10" FontWeight="SemiBold"/>
 
                                             <Grid ColumnDefinitions="*,10,*">
-                                                <StackPanel Grid.Column="0" Orientation="Vertical" Spacing="4">
+                                                <StackPanel Grid.Column="0" Orientation="Vertical" Spacing="4" Classes="field"
+                                                            IsEnabled="{Binding IsSerialMode}">
                                                     <TextBlock Classes="label" Text="串口端口"/>
                                                     <Grid ColumnDefinitions="*,Auto">
                                                         <ComboBox Classes="param" ItemsSource="{Binding AvailableSerialPorts}"
@@ -599,7 +655,8 @@
                                                         </Button>
                                                     </Grid>
                                                 </StackPanel>
-                                                <StackPanel Grid.Column="2" Orientation="Vertical" Spacing="4">
+                                                <StackPanel Grid.Column="2" Orientation="Vertical" Spacing="4" Classes="field"
+                                                            IsEnabled="{Binding IsSerialMode}">
                                                     <TextBlock Classes="label" Text="波特率"/>
                                                     <ComboBox Classes="param" ItemsSource="{Binding AvailableBaudRates}" SelectedItem="{Binding SelectedBaudRate}"/>
                                                 </StackPanel>
@@ -615,6 +672,112 @@
                                                        TextWrapping="Wrap"/>
                                         </StackPanel>
                                     </Border>
+
+                                    </StackPanel>
+
+                                    <!-- PLC连接：独立参数页 -->
+                                    <StackPanel Orientation="Vertical" Spacing="12" IsVisible="{Binding IsPlcTabSelected}">
+
+                                        <!-- PLC 通信控制：状态灯 + 连接按钮 -->
+                                        <Border Classes="card" Padding="12">
+                                            <Grid ColumnDefinitions="*,Auto" VerticalAlignment="Center">
+                                                <StackPanel Orientation="Vertical" Spacing="5">
+                                                    <TextBlock Text="PLC 通信控制" Foreground="{DynamicResource TextMuted}" FontSize="10.5" FontWeight="SemiBold"/>
+                                                    <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                                        <Ellipse Width="7" Height="7" Fill="{Binding PlcStatusColor}" VerticalAlignment="Center"/>
+                                                        <TextBlock Text="{Binding PlcStatusText}" Foreground="{Binding PlcStatusColor}"
+                                                                   FontSize="10.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                                    </StackPanel>
+                                                </StackPanel>
+                                                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                                    <Button Content="连接" FontSize="11" FontWeight="SemiBold" Padding="14,5"
+                                                            Background="{DynamicResource PrimaryBtnBg}" Foreground="White" BorderBrush="{DynamicResource PrimaryBtnBorder}" BorderThickness="1"
+                                                            CornerRadius="5" Command="{Binding TogglePlcConnectionCommand}"
+                                                            IsEnabled="{Binding CanTogglePlc}"
+                                                            IsVisible="{Binding !IsPlcConnected}"/>
+                                                    <Button Content="断开" FontSize="11" FontWeight="SemiBold" Padding="14,5"
+                                                            Background="{DynamicResource DangerBoxBg}" Foreground="{DynamicResource DangerBoxText}" BorderBrush="{DynamicResource DangerBoxBorder}" BorderThickness="1"
+                                                            CornerRadius="5" Command="{Binding TogglePlcConnectionCommand}"
+                                                            IsVisible="{Binding IsPlcConnected}"/>
+                                                </StackPanel>
+                                            </Grid>
+                                        </Border>
+
+                                        <Border Classes="card" Padding="12">
+                                            <StackPanel Orientation="Vertical" Spacing="10">
+                                                <Grid ColumnDefinitions="*,10,*" RowDefinitions="Auto,10,Auto,10,Auto">
+                                                    <StackPanel Grid.Row="0" Grid.Column="0" Orientation="Vertical" Spacing="4" Classes="field">
+                                                        <TextBlock Classes="label" Text="PLC 类型"/>
+                                                        <ComboBox Classes="param" ItemsSource="{Binding PlcTypes}"
+                                                                  SelectedItem="{Binding SelectedPlcType}"/>
+                                                    </StackPanel>
+                                                    <StackPanel Grid.Row="0" Grid.Column="2" Orientation="Vertical" Spacing="4" Classes="field"
+                                                                IsEnabled="{Binding IsPlcEnabled}">
+                                                        <TextBlock Classes="label" Text="连接方式"/>
+                                                        <ComboBox Classes="param" ItemsSource="{Binding PlcConnectionTypes}"
+                                                                  SelectedItem="{Binding SelectedPlcConnectionType}"/>
+                                                    </StackPanel>
+
+                                                    <StackPanel Grid.Row="2" Grid.Column="0" Orientation="Vertical" Spacing="4" Classes="field"
+                                                                IsEnabled="{Binding CanEditPlcSerialFields}">
+                                                        <TextBlock Classes="label" Text="串口号"/>
+                                                        <TextBox Classes="param" Text="{Binding PlcSerialPort, Mode=TwoWay}"
+                                                                 PlaceholderText="COM1"/>
+                                                    </StackPanel>
+                                                    <StackPanel Grid.Row="2" Grid.Column="2" Orientation="Vertical" Spacing="4" Classes="field"
+                                                                IsEnabled="{Binding CanEditPlcSerialFields}">
+                                                        <TextBlock Classes="label" Text="波特率"/>
+                                                        <TextBox Classes="param" Text="{Binding PlcBaudRate, Mode=TwoWay, Converter={StaticResource SafeInt}}"/>
+                                                    </StackPanel>
+
+                                                    <StackPanel Grid.Row="4" Grid.Column="0" Orientation="Vertical" Spacing="4" Classes="field"
+                                                                IsEnabled="{Binding CanEditPlcIp}">
+                                                        <TextBlock Classes="label" Text="PLC IP"/>
+                                                        <TextBox Classes="param" Text="{Binding PlcIp, Mode=TwoWay}"
+                                                                 PlaceholderText="127.0.0.1"/>
+                                                    </StackPanel>
+                                                    <StackPanel Grid.Row="4" Grid.Column="2" Orientation="Vertical" Spacing="4" Classes="field"
+                                                                IsEnabled="{Binding IsPlcEnabled}">
+                                                        <TextBlock Classes="label" Text="反馈超时 (ms)"/>
+                                                        <TextBox Classes="param" Text="{Binding PlcTimeout, Mode=TwoWay, Converter={StaticResource SafeInt}}"/>
+                                                    </StackPanel>
+                                                </Grid>
+
+                                                <Border Height="1" Background="{DynamicResource BorderMain}"/>
+
+                                                <!-- 交互数量：决定下方明细行数 -->
+                                                <Grid ColumnDefinitions="*,10,*">
+                                                    <StackPanel Grid.Column="0" Orientation="Vertical" Spacing="4" Classes="field"
+                                                                IsEnabled="{Binding IsPlcEnabled}">
+                                                        <TextBlock Classes="label" Text="交互数量"/>
+                                                        <ComboBox Classes="param" ItemsSource="{Binding PlcInteractionCounts}"
+                                                                  SelectedItem="{Binding PlcInteractionCount}"/>
+                                                    </StackPanel>
+                                                </Grid>
+
+                                                <!-- 交互明细：行号自动生成，只填数据起始地址 -->
+                                                <Border Height="1" Background="{DynamicResource BorderMain}"/>
+
+                                                <Grid ColumnDefinitions="*,10,*" IsEnabled="{Binding IsPlcEnabled}">
+                                                    <TextBlock Grid.Column="0" Classes="label" Text="交互序号"/>
+                                                    <TextBlock Grid.Column="2" Classes="label" Text="数据起始地址"/>
+                                                </Grid>
+                                                <ItemsControl ItemsSource="{Binding PlcInteractionPoints}"
+                                                              IsEnabled="{Binding IsPlcEnabled}">
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate>
+                                                            <Grid ColumnDefinitions="*,10,*" Margin="0,6,0,0">
+                                                                <TextBlock Grid.Column="0" Text="{Binding Title}" VerticalAlignment="Center"
+                                                                           Foreground="{DynamicResource TextSecondary}" FontSize="11.5"/>
+                                                                <TextBox Grid.Column="2" Classes="param"
+                                                                         Text="{Binding DataStartAddress, Mode=TwoWay, Converter={StaticResource SafeInt}}"/>
+                                                            </Grid>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+                                            </StackPanel>
+                                        </Border>
+                                    </StackPanel>
                                 </StackPanel>
                             </ScrollViewer>
 
@@ -648,9 +811,9 @@
                                     <Border Classes="card" Padding="12">
                                         <StackPanel Orientation="Vertical" Spacing="12">
                                             <StackPanel Orientation="Vertical" Spacing="4">
-                                                <TextBlock Classes="label" Text="线缆名称"/>
+                                                <TextBlock Classes="label" Text="工单号"/>
                                                 <TextBox Classes="param" Text="{Binding ChartTitle, Mode=TwoWay}"
-                                                         ToolTip.Tip="当前检测线缆规格名称"/>
+                                                         ToolTip.Tip="当前工单号（决定 CSV 文件名与图表标题）"/>
                                             </StackPanel>
 
                                             <Grid ColumnDefinitions="*,10,*">
@@ -809,6 +972,20 @@
                                            VerticalAlignment="Center" FontSize="11.5" FontWeight="SemiBold"/>
                             </StackPanel>
                         </Border>
+
+                        <!-- PLC 状态灯：紧挨通信胶囊右侧 -->
+                        <Border Width="1" Height="16" Background="{DynamicResource BorderMain}" Margin="3,0" VerticalAlignment="Center"/>
+                        <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
+                            <TextBlock Text="PLC" Foreground="{DynamicResource TextFaint}" FontSize="11" VerticalAlignment="Center"/>
+                            <Border Background="{DynamicResource PillBg}" BorderBrush="{Binding PlcStatusColor}" BorderThickness="1"
+                                    CornerRadius="13" Padding="11,5" VerticalAlignment="Center">
+                                <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
+                                    <Ellipse Width="8" Height="8" Fill="{Binding PlcStatusColor}" VerticalAlignment="Center"/>
+                                    <TextBlock Text="{Binding PlcStatusText}" Foreground="{Binding PlcStatusColor}"
+                                               VerticalAlignment="Center" FontSize="11.5" FontWeight="SemiBold"/>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
                     </StackPanel>
                 </Border>
 

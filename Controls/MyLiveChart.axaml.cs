@@ -26,7 +26,7 @@ namespace LineChart.Controls
         public static readonly DirectProperty<MyLiveChart, object> DataInputProperty =
             AvaloniaProperty.RegisterDirect<MyLiveChart, object>(nameof(DataInput), o => o.DataInput, (o, v) => o.DataInput = v);
 
-        // 图表顶部标题文本属性（对应当前线缆名称）
+        // 图表顶部标题文本属性（对应当前工单号）
         public static readonly DirectProperty<MyLiveChart, string> ChartTitleProperty =
             AvaloniaProperty.RegisterDirect<MyLiveChart, string>(nameof(ChartTitle), o => o.ChartTitle, (o, v) => o.ChartTitle = v);
 
@@ -419,7 +419,8 @@ namespace LineChart.Controls
                     CheckAlarm(newValues);
 
                     // 3. 【核心第一步】：数据先安全落盘追加写入当日 CSV 文件中，保证 0 漏点
-                    CSVApi.AppendPoints(ChartTitle, newValues, incomingTimes);
+                    //    同时把工单号、标准值、上下限一并写进去，便于现场脱离软件直接看表核对
+                    CSVApi.AppendPoints(ChartTitle, StandardValue, UpperLimit, LowerLimit, newValues, incomingTimes);
 
                     // 4. 【内存防爆保护】：采用 FIFO（先进先出）队列滑动窗口。
                     // 当内存积累超过 10 万个点时，自动切除最老旧的数据，保持常驻内存永远只有 2MB 左右！
@@ -459,7 +460,7 @@ namespace LineChart.Controls
 
             double maxVal = values.Max();
             double minVal = values.Min();
-            string cable = string.IsNullOrWhiteSpace(ChartTitle) ? "未命名线缆" : ChartTitle;
+            string cable = string.IsNullOrWhiteSpace(ChartTitle) ? "未命名工单" : ChartTitle;
 
             // 上限报警
             if (!_upAlarmActive && maxVal > UpperLimit)

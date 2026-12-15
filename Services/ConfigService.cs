@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using System.Text.Json;
@@ -52,6 +53,33 @@ namespace LineChart.Services
 
         // 模式三：串口通讯波特率（默认 9600，常见还有 115200 等）
         public int SerialBaudRate { get; set; } = 9600;
+
+        // 一次通讯数据中包含的测量对象（通道）数量（1~4）
+        public int CommObjectCount { get; set; } = 1;
+
+        // PLC 连接类型（"不使用" / "Modbus" / "台达Modbus"）
+        public string PlcType { get; set; } = "不使用";
+
+        // PLC 连接方式（"串口" / "TCP" / "UDP"）
+        public string PlcConnectionMode { get; set; } = "串口";
+
+        // PLC 通讯使用的串口号
+        public string PlcSerialPort { get; set; } = "COM1";
+
+        // PLC 通讯使用的波特率
+        public int PlcBaudRate { get; set; } = 9600;
+
+        // PLC 设备 IP 地址
+        public string PlcIp { get; set; } = "127.0.0.1";
+
+        // PLC 反馈超时时间（毫秒）
+        public int PlcTimeout { get; set; } = 3000;
+
+        // 与 PLC 的交互（数据块）数量（1~4）
+        public int PlcInteractionCount { get; set; } = 1;
+
+        // 每个交互块的数据起始地址（按交互数量逐行对应）
+        public List<int> PlcDataStartAddresses { get; set; } = new() { 0 };
 
         // 界面主题偏好（"Dark" 深色 / "Light" 浅色），下次启动时自动还原
         public string Theme { get; set; } = "Dark";

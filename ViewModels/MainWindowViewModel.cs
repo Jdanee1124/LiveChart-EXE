@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using LineChart.Services;
 using System;
+using System.Linq;
 
 namespace LineChart.ViewModels
 {
@@ -86,7 +87,7 @@ namespace LineChart.ViewModels
             this.PropertyChanged += OnSettingPropertyChanged;
 
             // 6. 记录本次启动的关键配方信息，便于现场追溯
-            LogService.Info($"参数已载入：线缆[{ChartTitle}] 单位[{YUnit}] 通信[{SelectedCommType}] " +
+            LogService.Info($"参数已载入：工单[{ChartTitle}] 单位[{YUnit}] 通信[{SelectedCommType}] " +
                             $"上限[{UpperLimit:F3}] 标准[{StandardValue:F3}] 下限[{LowerLimit:F3}] 主题[{ThemeName}]");
         }
 
@@ -120,6 +121,35 @@ namespace LineChart.ViewModels
                 if (!string.IsNullOrWhiteSpace(cfg.SerialPortName)) SelectedSerialPort = cfg.SerialPortName;
                 if (cfg.SerialBaudRate > 0) SelectedBaudRate = cfg.SerialBaudRate;
 
+                // 还原 PLC 连接参数
+                if (!string.IsNullOrWhiteSpace(cfg.PlcType) && PlcTypes.Contains(cfg.PlcType))
+                {
+                    SelectedPlcType = cfg.PlcType;
+                }
+                if (!string.IsNullOrWhiteSpace(cfg.PlcConnectionMode) && PlcConnectionTypes.Contains(cfg.PlcConnectionMode))
+                {
+                    SelectedPlcConnectionType = cfg.PlcConnectionMode;
+                }
+                if (!string.IsNullOrWhiteSpace(cfg.PlcSerialPort)) PlcSerialPort = cfg.PlcSerialPort;
+                if (cfg.PlcBaudRate > 0) PlcBaudRate = cfg.PlcBaudRate;
+                if (!string.IsNullOrWhiteSpace(cfg.PlcIp)) PlcIp = cfg.PlcIp;
+                if (cfg.PlcTimeout > 0) PlcTimeout = cfg.PlcTimeout;
+
+                // 还原对象数量（1~4）
+                if (cfg.CommObjectCount is >= 1 and <= 4) CommObjectCount = cfg.CommObjectCount;
+
+                // 还原 PLC 交互数量与各交互块的数据起始地址
+                if (cfg.PlcInteractionCount is >= 1 and <= 4) PlcInteractionCount = cfg.PlcInteractionCount;
+                RebuildPlcInteractionPoints();
+                if (cfg.PlcDataStartAddresses is { Count: > 0 })
+                {
+                    int count = Math.Min(cfg.PlcDataStartAddresses.Count, PlcInteractionPoints.Count);
+                    for (int i = 0; i < count; i++)
+                    {
+                        PlcInteractionPoints[i].DataStartAddress = cfg.PlcDataStartAddresses[i];
+                    }
+                }
+
                 // 还原上次选择的界面主题
                 if (cfg.Theme is "Dark" or "Light") ThemeName = cfg.Theme;
 
@@ -151,6 +181,10 @@ namespace LineChart.ViewModels
                 or nameof(ServerIp) or nameof(ServerPort)
                 or nameof(ClientTargetIp) or nameof(ClientTargetPort)
                 or nameof(SelectedSerialPort) or nameof(SelectedBaudRate)
+                or nameof(CommObjectCount)
+                or nameof(SelectedPlcType) or nameof(SelectedPlcConnectionType)
+                or nameof(PlcSerialPort) or nameof(PlcBaudRate) or nameof(PlcIp) or nameof(PlcTimeout)
+                or nameof(PlcInteractionCount)
                 or nameof(ThemeName) or nameof(IsKioskMode) or nameof(WakePath)
                 or nameof(WakeOnStartup))
             {
@@ -178,6 +212,15 @@ namespace LineChart.ViewModels
                 ClientTargetPort = this.ClientTargetPort,
                 SerialPortName = this.SelectedSerialPort,
                 SerialBaudRate = this.SelectedBaudRate,
+                CommObjectCount = this.CommObjectCount,
+                PlcType = this.SelectedPlcType,
+                PlcConnectionMode = this.SelectedPlcConnectionType,
+                PlcSerialPort = this.PlcSerialPort,
+                PlcBaudRate = this.PlcBaudRate,
+                PlcIp = this.PlcIp,
+                PlcTimeout = this.PlcTimeout,
+                PlcInteractionCount = this.PlcInteractionCount,
+                PlcDataStartAddresses = PlcInteractionPoints.Select(p => p.DataStartAddress).ToList(),
                 Theme = this.ThemeName,
                 SingleAppMode = this.IsKioskMode,
                 WakePath = this.WakePath,

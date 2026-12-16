@@ -23,8 +23,9 @@ namespace LineChart.Services
         // 核心事件3：连接状态改变时触发（用于联动指示灯变绿/变灰）
         public event Action<bool>? ConnectedChanged;
 
-        // 底层 .NET 网络客户端 Socket 对象
+        // 底层 .NET 网络客户端 Socket 对象与并发发送锁
         private TcpClient? _client;
+        private readonly SemaphoreSlim _writeLock = new(1, 1);
 
         // 异步任务取消令箭：用于通知后台重连看门狗和接收任务优雅退出
         private CancellationTokenSource? _cts;
@@ -205,6 +206,35 @@ namespace LineChart.Services
                         LogService.Error($"客户端数据处理异常: {ex.Message}");
                     }
                 }
+            }
+        }
+
+        /// <summary>
+        /// 向目标 TCP 服务端发送文本指令
+        /// </summary>
+        public async Task<bool> SendAsync(string payload)
+        {
+            var client = _client;
+            if (client == null || !client.Connected) return false;
+
+            byte[] bytes = Encoding.UTF8.GetBytes(payload);
+            await _writeLock.WaitAsync();
+            try
+            {
+                if (!client.Connected) return false;
+                var stream = client.GetStream();
+                await stream.WriteAsync(bytes, 0, bytes.Length);
+                await stream.FlushAsync();
+                return true;
+            }
+            catch (Exception ex)
+            {
+                LogService.Error($"TCP 客户端发送失败: {ex.Message}");
+                return false;
+            }
+            finally
+            {
+                _writeLock.Release();
             }
         }
 

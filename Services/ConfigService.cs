@@ -81,6 +81,29 @@ namespace LineChart.Services
         // 每个交互块的数据起始地址（按交互数量逐行对应）
         public List<int> PlcDataStartAddresses { get; set; } = new() { 0 };
 
+        // ========== 通讯内容页配置 ==========
+
+        // 第一路（视觉/主通讯）下发上限/下限模板
+        public string VisionSendTemplate { get; set; } = "SET,UP={Upper},LOW={Lower}";
+
+        // 第一路发送行尾结束符（"CRLF" / "LF" / "无"）
+        public string VisionLineEnding { get; set; } = "CRLF";
+
+        // 修改上限/下限后是否自动通过第一路下发
+        public bool AutoSendLimitsOnChange { get; set; } = false;
+
+        // 第二路 PLC Modbus 从站号（1~247）
+        public int PlcSlaveId { get; set; } = 1;
+
+        // 第二路 PLC 轮询周期（毫秒）
+        public int PlcPollIntervalMs { get; set; } = 200;
+
+        // 第二路 PLC 地址映射模式（"直接地址" / "台达D区(+4096)"）
+        public string PlcAddressMode { get; set; } = "直接地址";
+
+        // 交互 1~4 的详细读写配置
+        public List<PlcInteractionConfigItem> PlcInteractionConfigs { get; set; } = new();
+
         // 界面主题偏好（"Dark" 深色 / "Light" 浅色），下次启动时自动还原
         public string Theme { get; set; } = "Dark";
 
@@ -92,6 +115,17 @@ namespace LineChart.Services
 
         // 是否在本程序启动时自动唤起上面的目标
         public bool WakeOnStartup { get; set; } = false;
+    }
+
+    /// <summary>
+    /// 单条 PLC 交互块配置持久化模型
+    /// </summary>
+    public class PlcInteractionConfigItem
+    {
+        public string Direction { get; set; } = "写入";
+        public string Purpose { get; set; } = "写上限";
+        public string DataType { get; set; } = "16位整数(×1000)";
+        public string WriteTestValue { get; set; } = "0";
     }
 
     /// <summary>

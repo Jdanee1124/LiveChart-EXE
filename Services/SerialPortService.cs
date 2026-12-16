@@ -167,6 +167,24 @@ namespace LineChart.Services
         }
 
         /// <summary>
+        /// 向已打开的串口发送文本数据
+        /// </summary>
+        public bool Send(string payload)
+        {
+            try
+            {
+                if (_serialPort == null || !_serialPort.IsOpen) return false;
+                _serialPort.Write(payload);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                LogService.Error($"串口发送失败 [{PortName}]: {ex.Message}");
+                return false;
+            }
+        }
+
+        /// <summary>
         /// 安全关闭串口物理通信
         /// </summary>
         public void Close()

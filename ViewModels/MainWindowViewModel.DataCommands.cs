@@ -11,14 +11,20 @@ namespace LineChart.ViewModels
     public partial class MainWindowViewModel
     {
         /// <summary>
-        /// 📊 查看数据命令：自动寻找今天对应的 CSV 文件，并调用 Windows 默认程序（如 Excel）打开
+        /// 📊 查看数据命令：自动寻找当前工单对应的 CSV 文件，并调用 Windows 默认程序（如 Excel）打开
         /// </summary>
         [RelayCommand]
         public void ViewData()
         {
+            if (!AuthService.Can(Permission.ViewData))
+            {
+                StatusMessage = "权限提示：请先登录后再打开数据文件";
+                return;
+            }
+
             try
             {
-                // 计算获取今天该线缆对应的 CSV 文件路径
+                // 计算获取当前工单对应的 CSV 文件路径（同工单跨天仍定位到原文件）
                 string csvPath = CSVApi.GetDailyCsvPath(ChartTitle);
                 if (System.IO.File.Exists(csvPath))
                 {
@@ -28,13 +34,13 @@ namespace LineChart.ViewModels
                         FileName = csvPath,
                         UseShellExecute = true // 使用操作系统的文件类型关联
                     });
-                    StatusMessage = $"[查看数据] 已打开今日线缆记录: {System.IO.Path.GetFileName(csvPath)}";
-                    LogService.Info($"查看今日数据：{csvPath}");
+                    StatusMessage = $"[查看数据] 已打开工单记录: {System.IO.Path.GetFileName(csvPath)}";
+                    LogService.Info($"查看工单数据：{csvPath}");
                 }
                 else
                 {
-                    StatusMessage = $"[暂无数据] 今日尚未产生该线缆数据文件: {System.IO.Path.GetFileName(csvPath)}";
-                    LogService.Warn($"查看今日数据：文件尚不存在 {csvPath}");
+                    StatusMessage = $"[暂无数据] 尚未产生该工单数据文件: {System.IO.Path.GetFileName(csvPath)}";
+                    LogService.Warn($"查看工单数据：文件尚不存在 {csvPath}");
                 }
             }
             catch (Exception ex)

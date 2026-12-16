@@ -11,6 +11,7 @@
     <!-- 确保单文件发布时自动内嵌 Skia 等原生 C++ DLL，避免散落文件与 DllNotFoundException -->
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
     <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <DefaultItemExcludes>$(DefaultItemExcludes);Benchmarks\**</DefaultItemExcludes>
   </PropertyGroup>
 
   <ItemGroup>
@@ -30,6 +31,9 @@
       <PrivateAssets Condition="'$(Configuration)' != 'Debug'">All</PrivateAssets>
     </PackageReference>
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.2.1" />
+    <PackageReference Include="MiniExcel" Version="2.0.1" />
+    <PackageReference Include="NModbus" Version="3.0.83" />
+    <PackageReference Include="NModbus.Serial" Version="3.0.83" />
     <PackageReference Include="System.IO.Ports" Version="10.0.14" />
   </ItemGroup>
 </Project>

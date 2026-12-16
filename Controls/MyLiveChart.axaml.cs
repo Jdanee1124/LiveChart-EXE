@@ -75,9 +75,18 @@ namespace LineChart.Controls
         private double standardValue = 1500.0;
         private bool _isAutoYScale = true; // 默认启用方案A：微观局部动态自适应缩放
 
-        // 核心双环缓存池：数值缓存与时间戳缓存（严格一一配对对应）
+        // 核心双环缓存池：数值缓存、时间戳缓存、累计米数与是否超标标记
         private readonly List<double> _valueBuffer = new();
         private readonly List<DateTime> _timeBuffer = new();
+        private readonly List<double> _totalBuffer = new();
+        private readonly List<bool> _isNgBuffer = new();
+        private readonly List<ExceedPointRecord> _liveExceedPoints = new();
+
+        private double _liveSum;
+        private double _liveRunningTotal;
+        private int _livePointSerial;
+        private int _liveOkCount;
+        private int _liveNgCount;
 
         // ========== 3. XAML 界面控件引用指针 ==========
 
@@ -115,14 +124,117 @@ namespace LineChart.Controls
         // 无效数据日志节流时间：防止下位机持续发送非数字内容时把日志文件刷爆
         private DateTime _lastInvalidDataLog = DateTime.MinValue;
 
+        // ========== 5. 历史 CSV 回放通道（只读，不写盘，不影响实时采集） ==========
+
+        // 回放数据缓存：回放期间绘制只读这一份，实时数据仍照常进入 _valueBuffer
+        private readonly List<double> _replayValues = new();
+        private readonly List<DateTime> _replayTimes = new();
+        private readonly List<double> _replayTotals = new();
+        private readonly List<bool> _replayIsNg = new();
+        private readonly List<ExceedPointRecord> _replayExceedPoints = new();
+        private double _replaySum;
+        private int _replayOkCount;
+        private int _replayNgCount;
+
+        // 回放使用的标准值 / 上下限（取自 CSV 记录）
+        private double _replayStandard;
+        private double _replayUpper;
+        private double _replayLower;
+        private bool _hasReplayLimits;
+
+        // 当前是否处于回放状态
+        private bool _isReplaying;
+
+        // 顶栏回放角标与清空按钮（进入回放时点亮角标、禁用清空）
+        private Control? _replayBadge;
+        private TextBlock? _replayBadgeText;
+        private Button? _clearButton;
+
         // 对外开放的回调事件
         public event Action? DataUpdated;               // 数据发生增量并刷新时触发
         public event Action? ClearRequested;            // 用户点击图表头部「清空」时触发（交由上层做二次确认）
+        public event Action<bool>? ReplayStateChanged;  // 回放状态变化（true=进入回放，false=退出回放）
 
-        // 供外部只读查询的实时指标属性
-        public int DataCount => _valueBuffer.Count;                                              // 当前内存有效点总数
-        public double AverageValue => _valueBuffer.Count > 0 ? _valueBuffer.Average() : 0;       // 当前所有点的数学平均值
-        public double LatestValue => _valueBuffer.Count > 0 ? _valueBuffer[^1] : 0;              // 最新到达的一个实测值
+        // 当前是否处于历史 CSV 回放状态
+        public bool IsReplaying => _isReplaying;
+
+        // 当前参与绘制的数据源：回放时用回放缓存，否则用实时缓存
+        private List<double> ActiveValues => _isReplaying ? _replayValues : _valueBuffer;
+
+        // 供外部只读查询的实时指标属性（回放时自动反映回放数据，O(1) 计算）
+        public int DataCount => ActiveValues.Count;
+        public double AverageValue => ActiveValues.Count > 0
+            ? (_isReplaying ? _replaySum : _liveSum) / ActiveValues.Count
+            : 0;
+        public double LatestValue => ActiveValues.Count > 0 ? ActiveValues[^1] : 0;
+
+        /// <summary>
+        /// 超限点记录（供界面展示与 Excel 导出复用）
+        /// </summary>
+        public sealed record ExceedPointRecord(int Index, double Value, double MeterTotal, DateTime Time, string Direction);
+
+        /// <summary>
+        /// 统计快照结构
+        /// </summary>
+        public sealed record ChartStatisticsSnapshot(
+            int TotalCount,
+            int OkCount,
+            int NgCount,
+            double PassRate,
+            IReadOnlyList<ExceedPointRecord> ExceedPoints);
+
+        /// <summary>
+        /// 获取当前视图（实时或回放）的超限统计快照
+        /// </summary>
+        public ChartStatisticsSnapshot GetStatisticsSnapshot()
+        {
+            int total = ActiveValues.Count;
+            int ok = _isReplaying ? _replayOkCount : _liveOkCount;
+            int ng = _isReplaying ? _replayNgCount : _liveNgCount;
+            double rate = total > 0 ? (ok * 100.0 / total) : 0;
+            var exceed = _isReplaying ? _replayExceedPoints : _liveExceedPoints;
+            return new ChartStatisticsSnapshot(total, ok, ng, rate, exceed);
+        }
+
+        /// <summary>
+        /// 导出当前实时缓冲区全部测量点（当未打开历史文件、直接导出实时画面时调用）
+        /// </summary>
+        public List<CSVApi.CsvDataRow> GetLiveExportRows(string workOrder)
+        {
+            var rows = new List<CSVApi.CsvDataRow>(_valueBuffer.Count);
+            string op = AuthService.IsLoggedIn ? AuthService.CurrentUser : "未登录";
+            string orderText = string.IsNullOrWhiteSpace(workOrder) ? "未命名工单" : workOrder.Trim();
+
+            for (int i = 0; i < _valueBuffer.Count; i++)
+            {
+                double val = _valueBuffer[i];
+                double total = i < _totalBuffer.Count ? _totalBuffer[i] : 0;
+                bool isNg = i < _isNgBuffer.Count ? _isNgBuffer[i] : (val > UpperLimit || val < LowerLimit);
+                int idx = i + 1;
+
+                rows.Add(new CSVApi.CsvDataRow
+                {
+                    Index = idx,
+                    WorkOrder = orderText,
+                    OperatorName = op,
+                    Time = i < _timeBuffer.Count ? _timeBuffer[i] : DateTime.Now,
+                    Value = val,
+                    StandardValue = StandardValue,
+                    UpperLimit = UpperLimit,
+                    LowerLimit = LowerLimit,
+                    Total = total,
+                    Result = isNg ? "NG" : "OK",
+                    ExceedDetail = isNg ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"第{idx}点 @ {total:F3}") : "-"
+                });
+            }
+
+            return rows;
+        }
+
+        // 回放/实时各自生效的参考线与量程（回放时用 CSV 记录里的值，退出后自动回到界面参数）
+        private double EffUpperLimit => _isReplaying && _hasReplayLimits ? _replayUpper : UpperLimit;
+        private double EffLowerLimit => _isReplaying && _hasReplayLimits ? _replayLower : LowerLimit;
+        private double EffStandardValue => _isReplaying && _hasReplayLimits ? _replayStandard : StandardValue;
 
         /// <summary>
         /// 自动跟随最新数据开关（供图表头部“自动跟随”胶囊开关双向绑定）
@@ -190,6 +302,9 @@ namespace LineChart.Controls
             _topAxisLabel = this.FindControl<TextBlock>("TopAxisLabel");
             _bottomAxisLabel = this.FindControl<TextBlock>("BottomAxisLabel");
             _autoYBtn = this.FindControl<Button>("AutoYBtn");
+            _replayBadge = this.FindControl<Control>("ReplayBadge");
+            _replayBadgeText = this.FindControl<TextBlock>("ReplayBadgeText");
+            _clearButton = this.FindControl<Button>("ClearButton");
 
             if (_canvas != null)
             {
@@ -288,6 +403,146 @@ namespace LineChart.Controls
         }
 
         /// <summary>
+        /// 进入历史 CSV 回放：只切换“显示数据源”，实时采集与写盘完全不受影响
+        /// 注意：绝不改动 ChartTitle，它同时是实时存盘的工单名，改了会把实时数据写进历史文件
+        /// </summary>
+        public void LoadReplay(IReadOnlyList<double> values, IReadOnlyList<DateTime> times,
+                               IReadOnlyList<double> totals, IReadOnlyList<bool> isNgFlags,
+                               double std, double upper, double lower, string workOrder)
+        {
+            void Apply()
+            {
+                _replayValues.Clear();
+                _replayValues.AddRange(values);
+                _replayTimes.Clear();
+                _replayTotals.Clear();
+                _replayIsNg.Clear();
+                _replayExceedPoints.Clear();
+
+                double sum = 0;
+                double fallbackTotal = 0;
+                int ok = 0;
+                int ng = 0;
+
+                for (int i = 0; i < values.Count; i++)
+                {
+                    double val = values[i];
+                    sum += val;
+
+                    DateTime t = i < times.Count ? times[i] : DateTime.Now;
+                    _replayTimes.Add(t);
+
+                    double tot;
+                    if (i < totals.Count)
+                    {
+                        tot = totals[i];
+                        fallbackTotal = tot;
+                    }
+                    else
+                    {
+                        fallbackTotal += val;
+                        tot = fallbackTotal;
+                    }
+                    _replayTotals.Add(tot);
+
+                    bool isNg = i < isNgFlags.Count ? isNgFlags[i] : (val > upper || val < lower);
+                    _replayIsNg.Add(isNg);
+                    if (isNg)
+                    {
+                        ng++;
+                        string dir = val > upper ? "超上限" : "超下限";
+                        _replayExceedPoints.Add(new ExceedPointRecord(i + 1, val, tot, t, dir));
+                    }
+                    else
+                    {
+                        ok++;
+                    }
+                }
+
+                _replaySum = sum;
+                _replayOkCount = ok;
+                _replayNgCount = ng;
+
+                _replayStandard = std;
+                _replayUpper = upper;
+                _replayLower = lower;
+                _hasReplayLimits = upper > 0 || lower > 0 || std > 0;
+
+                _isReplaying = true;
+
+                // 回放从第一个点开始看，并恢复自动跟随
+                _xStep = 25.0;
+                _panX = 0;
+                _isDragging = false;
+                IsFollowing = true;
+                UpdateFollowPanX();
+
+                UpdateReplayUi(workOrder);
+                RedrawChart();
+                DataUpdated?.Invoke();
+            }
+
+            if (Dispatcher.UIThread.CheckAccess()) Apply();
+            else Dispatcher.UIThread.Post(Apply);
+        }
+
+        /// <summary>
+        /// 退出回放：丢弃回放缓存，立刻回到实时画面（无实时数据时即为空表）
+        /// </summary>
+        public void ExitReplay()
+        {
+            void Apply()
+            {
+                if (!_isReplaying) return;
+
+                _replayValues.Clear();
+                _replayTimes.Clear();
+                _replayTimes.TrimExcess();
+                _replayTotals.Clear();
+                _replayIsNg.Clear();
+                _replayExceedPoints.Clear();
+                _replaySum = 0;
+                _replayOkCount = 0;
+                _replayNgCount = 0;
+                _hasReplayLimits = false;
+                _isReplaying = false;
+
+                // 回到实时视图：复位缩放，跟随最新数据
+                _xStep = 25.0;
+                _panX = 0;
+                _isDragging = false;
+                IsFollowing = true;
+                UpdateFollowPanX();
+
+                UpdateReplayUi();
+                RedrawChart();
+                DataUpdated?.Invoke();
+            }
+
+            if (Dispatcher.UIThread.CheckAccess()) Apply();
+            else Dispatcher.UIThread.Post(Apply);
+        }
+
+        /// <summary>
+        /// 刷新回放态界面：顶栏角标显隐 + 清空按钮禁用
+        /// </summary>
+        private void UpdateReplayUi(string workOrder = "")
+        {
+            if (_replayBadge != null) _replayBadge.IsVisible = _isReplaying;
+            if (_replayBadgeText != null)
+            {
+                _replayBadgeText.Text = string.IsNullOrWhiteSpace(workOrder) ? "回放中" : $"回放中 · {workOrder}";
+            }
+            if (_clearButton != null)
+            {
+                _clearButton.IsEnabled = !_isReplaying;
+                ToolTip.SetTip(_clearButton, _isReplaying ? "回放中不可清空（退出回放后可清空）" : "清空当前图表缓冲区");
+            }
+
+            ReplayStateChanged?.Invoke(_isReplaying);
+        }
+
+        /// <summary>
         /// 清空折线图数据逻辑
         /// </summary>
         public void ClearData()
@@ -308,8 +563,19 @@ namespace LineChart.Controls
         /// </summary>
         private void ClearDataCore()
         {
+            // 回放期间禁止清空：避免误清实时采集缓冲区
+            if (_isReplaying) return;
+
             _valueBuffer.Clear();       // 清空实测数值缓存
             _timeBuffer.Clear();        // 清空时间戳缓存
+            _totalBuffer.Clear();
+            _isNgBuffer.Clear();
+            _liveExceedPoints.Clear();
+            _liveSum = 0;
+            _liveRunningTotal = 0;
+            _livePointSerial = 0;
+            _liveOkCount = 0;
+            _liveNgCount = 0;
             _panX = 0;                  // 视口复位
             _upAlarmActive = false;     // 报警状态一并复位
             _downAlarmActive = false;
@@ -405,7 +671,7 @@ namespace LineChart.Controls
                         return;
                     }
 
-                    // 2. 为本次进入的每一个数值打上毫秒级的到达时间戳
+                    // 2. 为本次进入的每一个数值打上毫秒级的到达时间戳，并同步维护实时 OK/NG 与超限点统计
                     var incomingTimes = new List<DateTime>();
                     foreach (var val in newValues)
                     {
@@ -413,22 +679,50 @@ namespace LineChart.Controls
                         _valueBuffer.Add(val);
                         _timeBuffer.Add(t);
                         incomingTimes.Add(t);
+
+                        _liveSum += val;
+                        _liveRunningTotal += val;
+                        _livePointSerial++;
+                        _totalBuffer.Add(_liveRunningTotal);
+
+                        bool isNg = val > UpperLimit || val < LowerLimit;
+                        _isNgBuffer.Add(isNg);
+                        if (isNg)
+                        {
+                            _liveNgCount++;
+                            string dir = val > UpperLimit ? "超上限" : "超下限";
+                            _liveExceedPoints.Add(new ExceedPointRecord(_livePointSerial, val, _liveRunningTotal, t, dir));
+                        }
+                        else
+                        {
+                            _liveOkCount++;
+                        }
                     }
 
                     // 2.1 上下限超差报警检测：仅在“进入报警 / 恢复正常”的瞬间落日志
                     CheckAlarm(newValues);
 
-                    // 3. 【核心第一步】：数据先安全落盘追加写入当日 CSV 文件中，保证 0 漏点
-                    //    同时把工单号、标准值、上下限一并写进去，便于现场脱离软件直接看表核对
+                    // 3. 【核心第一步】：数据先安全落盘追加写入工单 CSV 文件中，保证 0 漏点
                     CSVApi.AppendPoints(ChartTitle, StandardValue, UpperLimit, LowerLimit, newValues, incomingTimes);
 
-                    // 4. 【内存防爆保护】：采用 FIFO（先进先出）队列滑动窗口。
-                    // 当内存积累超过 10 万个点时，自动切除最老旧的数据，保持常驻内存永远只有 2MB 左右！
+                    // 4. 【内存防爆保护】：采用 FIFO（先进先出）队列滑动窗口（保持 <= 10 万点）
                     if (_valueBuffer.Count > 100000)
                     {
                         int removeCount = _valueBuffer.Count - 100000;
+                        for (int k = 0; k < removeCount; k++)
+                        {
+                            _liveSum -= _valueBuffer[k];
+                            if (_isNgBuffer[k]) _liveNgCount = Math.Max(0, _liveNgCount - 1);
+                            else _liveOkCount = Math.Max(0, _liveOkCount - 1);
+                        }
                         _valueBuffer.RemoveRange(0, removeCount);
                         _timeBuffer.RemoveRange(0, removeCount);
+                        _totalBuffer.RemoveRange(0, removeCount);
+                        _isNgBuffer.RemoveRange(0, removeCount);
+                        if (_liveExceedPoints.Count > 5000)
+                        {
+                            _liveExceedPoints.RemoveRange(0, _liveExceedPoints.Count - 5000);
+                        }
                     }
 
                     // 5. 如果处于跟随模式，且用户没有按住鼠标拖拽，自动平移视口追随最新数据
@@ -507,7 +801,7 @@ namespace LineChart.Controls
             if (w < 10) return;
 
             // 计算最新一个数据点在全局世界坐标系下的绝对物理 X 位置
-            double lastPointX = Math.Max(0, (_valueBuffer.Count - 1) * _xStep);
+            double lastPointX = Math.Max(0, (ActiveValues.Count - 1) * _xStep);
             // 黄金观察点：屏幕右侧 80% 处（留出右侧 20% 空白展示未来走向）
             double targetX = w * 0.8;
 
@@ -537,6 +831,9 @@ namespace LineChart.Controls
 
             _polyline.StrokeThickness = 2.0;
 
+            // 当前参与绘制的数据源（回放时读回放缓存，实时时读实时缓存）
+            var values = ActiveValues;
+
             double w = GetCanvasWidth();
             double h = _canvas.Bounds.Height;
             if (w < 10 || h < 10) return;
@@ -549,52 +846,55 @@ namespace LineChart.Controls
             double currentMin = 0.0;
             double currentMax = YRangeMax > 0.1 ? YRangeMax : 1000.0;
 
-            if (_isAutoYScale)
+            if (_isAutoYScale || _isReplaying)
             {
-                // 1. 提取当前视口内可见数据点
-                var visibleVals = new List<double>();
-                for (int i = 0; i < _valueBuffer.Count; i++)
+                // 1. O(可见视口) 计算当前屏幕内数据的极值与均值（绝不遍历全部 10 万点）
+                int visStart = Math.Max(0, (int)Math.Floor((-50 - _panX) / _xStep));
+                int visEnd = Math.Min(values.Count - 1, (int)Math.Ceiling((w + 50 - _panX) / _xStep));
+
+                if (visStart > visEnd && values.Count > 0)
                 {
-                    double px = i * _xStep + _panX;
-                    // 只把位于屏幕内（带左右各50px富余度）的点纳入极值统计
-                    if (px >= -50 && px <= w + 50)
+                    visStart = Math.Max(0, values.Count - 50);
+                    visEnd = values.Count - 1;
+                }
+
+                if (values.Count > 0 && visStart <= visEnd)
+                {
+                    double minV = double.MaxValue;
+                    double maxV = double.MinValue;
+                    double visSum = 0;
+                    int visCount = 0;
+
+                    for (int i = visStart; i <= visEnd; i++)
                     {
-                        visibleVals.Add(_valueBuffer[i]);
+                        double v = values[i];
+                        if (v < minV) minV = v;
+                        if (v > maxV) maxV = v;
+                        visSum += v;
+                        visCount++;
                     }
-                }
-
-                // 视口若无点（如刚启动或拖出视线），取缓冲区尾部数据
-                if (visibleVals.Count == 0 && _valueBuffer.Count > 0)
-                {
-                    visibleVals.AddRange(_valueBuffer.TakeLast(50));
-                }
-
-                if (visibleVals.Count > 0)
-                {
-                    double minV = visibleVals.Min();
-                    double maxV = visibleVals.Max();
-                    double avgV = visibleVals.Average();
+                    double avgV = visSum / Math.Max(1, visCount);
 
                     // 判断辅助线（标准值、上下限）是否属于当前数据的量级邻域，避免远隔千里（如默认 2500）的无效预设撑爆量程
                     double thresholdSpan = Math.Max(2.0, Math.Max(maxV - minV, Math.Abs(avgV) * 0.4));
 
-                    bool stdRelevant = Math.Abs(StandardValue - avgV) <= thresholdSpan;
-                    bool upperRelevant = Math.Abs(UpperLimit - avgV) <= thresholdSpan;
-                    bool lowerRelevant = Math.Abs(LowerLimit - avgV) <= thresholdSpan;
+                    bool stdRelevant = Math.Abs(EffStandardValue - avgV) <= thresholdSpan;
+                    bool upperRelevant = Math.Abs(EffUpperLimit - avgV) <= thresholdSpan;
+                    bool lowerRelevant = Math.Abs(EffLowerLimit - avgV) <= thresholdSpan;
 
                     // 若工艺标准和上下限设定在合理公差范围内，量程必须包容它们，让工人看得见公差红线
                     if (stdRelevant)
                     {
-                        minV = Math.Min(minV, StandardValue);
-                        maxV = Math.Max(maxV, StandardValue);
+                        minV = Math.Min(minV, EffStandardValue);
+                        maxV = Math.Max(maxV, EffStandardValue);
                     }
                     if (upperRelevant)
                     {
-                        maxV = Math.Max(maxV, UpperLimit);
+                        maxV = Math.Max(maxV, EffUpperLimit);
                     }
                     if (lowerRelevant)
                     {
-                        minV = Math.Min(minV, LowerLimit);
+                        minV = Math.Min(minV, EffLowerLimit);
                     }
 
                     double span = maxV - minV;
@@ -615,10 +915,10 @@ namespace LineChart.Controls
                 else
                 {
                     // 暂无数据时，若配置了标准值，聚焦于标准值附近
-                    if (StandardValue > 0)
+                    if (EffStandardValue > 0)
                     {
-                        currentMin = Math.Max(0, StandardValue * 0.9);
-                        currentMax = StandardValue * 1.1;
+                        currentMin = Math.Max(0, EffStandardValue * 0.9);
+                        currentMax = EffStandardValue * 1.1;
                     }
                 }
             }
@@ -634,7 +934,7 @@ namespace LineChart.Controls
             }
 
             // ========== 拖拽空气墙物理规则碰撞检测 ==========
-            double lastPointX = Math.Max(0, (_valueBuffer.Count - 1) * _xStep);
+            double lastPointX = Math.Max(0, (values.Count - 1) * _xStep);
 
             // 【规则一向右拖壁垒】：向右拖拽查看老数据时，最多拖到最新数据卡在80%的地方（限制看未来空气）
             double minPanX = (w * 0.8) - lastPointX;
@@ -650,74 +950,57 @@ namespace LineChart.Controls
             double spanY = currentMax - currentMin;
             if (spanY < 0.000001) spanY = 1.0;
 
-            var points = new List<Point>();
-            var polylinePoints = new List<Point>();
-            for (int i = 0; i < _valueBuffer.Count; i++)
+            // ========== O(可见窗口) 几何与圆点渲染：10 万点回放/拖拽保持零卡顿 ==========
+            int polyStart = Math.Max(0, (int)Math.Floor((-w - _panX) / _xStep));
+            int polyEnd = Math.Min(values.Count - 1, (int)Math.Ceiling((w * 2 - _panX) / _xStep));
+
+            var polylinePoints = new List<Point>(Math.Max(0, polyEnd - polyStart + 1));
+
+            // 每次重绘先清空旧的圆点和文本标签
+            _canvas.Children.RemoveAll(_canvas.Children.Where(c => c is Ellipse || c is TextBlock).ToList());
+            bool showDetails = _xStep >= 10.0;
+
+            for (int i = polyStart; i <= polyEnd; i++)
             {
-                // 计算该数据点的 X 轴坐标（序号 * 步长 + 平移偏移量）
                 double px = i * _xStep + _panX;
-                double safeVal = _valueBuffer[i];
-                // 【核心映射公式】：依据当前动态极值将数值等比例投射到画布高度上（底部为 currentMin，顶部为 currentMax）
+                double safeVal = values[i];
                 double py = (h - padding) - ((safeVal - currentMin) / spanY * actualH);
                 py = Math.Clamp(py, padding, h - padding);
 
                 var pt = new Point(px, py);
-                points.Add(pt);
+                polylinePoints.Add(pt);
 
-                // 【工业级性能剪裁策略】：只把在屏幕可见范围内（包含左右缓冲距）的点加入 PolyLine 渲染几何体中，
-                // 屏幕外的 10 万个点直接忽略，实现超低 CPU/GPU 负载！
-                if (px >= -w && px <= w * 2)
+                if (showDetails && px >= -50 && px <= w + 50)
                 {
-                    polylinePoints.Add(pt);
+                    IBrush dotColor = i % 2 == 0 ? Brushes.Red : Brushes.Orange;
+                    var dot = new Ellipse { Width = 6, Height = 6, Fill = dotColor, StrokeThickness = 1, Stroke = Brushes.White };
+                    Canvas.SetLeft(dot, px - 3);
+                    Canvas.SetTop(dot, py - 3);
+                    _canvas.Children.Add(dot);
+
+                    var label = new TextBlock
+                    {
+                        Text = safeVal.ToString("F3"),
+                        Foreground = dotColor,
+                        FontSize = 10,
+                        FontWeight = FontWeight.SemiBold,
+                        Width = 70,
+                        TextAlignment = TextAlignment.Center
+                    };
+                    Canvas.SetLeft(label, px - 35);
+                    Canvas.SetTop(label, i % 2 == 0 ? py - 22 : py + 8);
+                    _canvas.Children.Add(label);
                 }
             }
-            // 将点集赋给 Avalonia 几何多段线
             _polyline.Points = polylinePoints;
 
-            // ========== 动态隐藏标签与密集恐惧症预防 ==========
-            // 每次重绘先清空旧的圆点和文本标签
-            _canvas.Children.RemoveAll(_canvas.Children.Where(c => c is Ellipse || c is TextBlock).ToList());
-            
-            // 只有当放得足够大（每个点间距 >= 10px）时，才显示圆点和具体数值，避免缩小时黑乎乎一片
-            bool showDetails = _xStep >= 10.0;
-            if (showDetails)
-            {
-                for (int i = 0; i < _valueBuffer.Count; i++)
-                {
-                    double px = points[i].X;
-                    if (px >= -50 && px <= w + 50)
-                    {
-                        double py = points[i].Y;
-                        // 圆点双色交替（偶数点红色，奇数点橙色，带 1px 白色描边）
-                        IBrush dotColor = i % 2 == 0 ? Brushes.Red : Brushes.Orange;
-                        var dot = new Ellipse { Width = 6, Height = 6, Fill = dotColor, StrokeThickness = 1, Stroke = Brushes.White };
-                        Canvas.SetLeft(dot, px - 3);
-                        Canvas.SetTop(dot, py - 3);
-                        _canvas.Children.Add(dot);
-
-                        // 数据文字与圆点颜色严格一致（偶数点为红圆点+红字，奇数点为橙圆点+橙字，字重加粗提高黑色画布对比度）
-                        var label = new TextBlock 
-                        { 
-                            Text = _valueBuffer[i].ToString("F3"), 
-                            Foreground = dotColor, 
-                            FontSize = 10,
-                            FontWeight = FontWeight.SemiBold,
-                            Width = 70,
-                            TextAlignment = TextAlignment.Center
-                        };
-                        Canvas.SetLeft(label, px - 35);
-                        // 上下错位排列：偶数点数值标在圆点上方（-22px），奇数点数值标在圆点下方（+8px），彻底错开不挤占
-                        Canvas.SetTop(label, i % 2 == 0 ? py - 22 : py + 8);
-                        _canvas.Children.Add(label);
-                    }
-                }
-            }
-
-            // ========== 底部 X 轴采样序号生成 ==========
+            // ========== 底部 X 轴采样序号生成（仅计算视口区间） ==========
             _xAxisCanvas.Children.Clear();
-            // 动态调节刻度疏密度：间距越小时跳着绘制（例如每隔 5 个点画一个刻度序号）
             int stepCount = _xStep < 40 ? (int)Math.Ceiling(40 / _xStep) : 1;
-            for (int i = 0; i < _valueBuffer.Count; i += stepCount)
+            int tickStart = Math.Max(0, (int)Math.Floor((-50 - _panX) / _xStep));
+            tickStart = (tickStart / stepCount) * stepCount;
+            int tickEnd = Math.Min(values.Count - 1, (int)Math.Ceiling((w + 50 - _panX) / _xStep));
+            for (int i = tickStart; i <= tickEnd; i += stepCount)
             {
                 double px = i * _xStep + _panX;
                 if (px >= -50 && px <= w + 50)
@@ -732,11 +1015,11 @@ namespace LineChart.Controls
             // 刷新右下角 Total 统计数
             if (_totalCountLabel != null)
             {
-                _totalCountLabel.Text = $"Total: {_valueBuffer.Count}";
+                _totalCountLabel.Text = $"Total: {values.Count}";
             }
 
-            // 调度更新工艺上下限与均值辅助线（带碰撞避让算法）
-            UpdateLimitLines(h, padding, currentMin, currentMax, actualH, _valueBuffer.Count > 0 ? _valueBuffer.Average() : 0, _valueBuffer.Count > 0);
+            // 调度更新工艺上下限与均值辅助线（O(1) 均值读取）
+            UpdateLimitLines(h, padding, currentMin, currentMax, actualH, AverageValue, values.Count > 0);
         }
 
         /// <summary>
@@ -781,9 +1064,9 @@ namespace LineChart.Controls
             }
 
             // 更新四条辅助线的位置
-            UpdateLineOnly(_upperLine, UpperLimit, true);
-            UpdateLineOnly(_lowerLine, LowerLimit, true);
-            UpdateLineOnly(_stdLine, StandardValue, true);
+            UpdateLineOnly(_upperLine, EffUpperLimit, true);
+            UpdateLineOnly(_lowerLine, EffLowerLimit, true);
+            UpdateLineOnly(_stdLine, EffStandardValue, true);
             UpdateLineOnly(_avgLine, avgValue, hasData);
 
             // 2. 收集需要显示的文本标签，用于智能避让重叠
@@ -809,9 +1092,9 @@ namespace LineChart.Controls
                 });
             }
 
-            CollectLabel(_upperLabel, UpperLimit, "上限: ", true);
-            CollectLabel(_lowerLabel, LowerLimit, "下限: ", true);
-            CollectLabel(_stdLabel, StandardValue, "标准: ", true);
+            CollectLabel(_upperLabel, EffUpperLimit, "上限: ", true);
+            CollectLabel(_lowerLabel, EffLowerLimit, "下限: ", true);
+            CollectLabel(_stdLabel, EffStandardValue, "标准: ", true);
             CollectLabel(_avgLabel, avgValue, "均值: ", hasData);
 
             // 隐藏未在 activeLabels 中的所有辅助标签
@@ -964,7 +1247,7 @@ namespace LineChart.Controls
                 e.Pointer.Capture(null); // 释放鼠标捕获
 
                 double w = GetCanvasWidth();
-                double lastPointX = Math.Max(0, (_valueBuffer.Count - 1) * _xStep);
+                double lastPointX = Math.Max(0, (ActiveValues.Count - 1) * _xStep);
                 double targetPanX = (w * 0.8) - lastPointX;
                 if (targetPanX > 0) targetPanX = 0;
 

@@ -138,7 +138,7 @@ namespace LineChart.ViewModels
                 // 还原对象数量（1~4）
                 if (cfg.CommObjectCount is >= 1 and <= 4) CommObjectCount = cfg.CommObjectCount;
 
-                // 还原 PLC 交互数量与各交互块的数据起始地址
+                // 还原 PLC 交互数量与各交互块的数据起始地址及内容页配置
                 if (cfg.PlcInteractionCount is >= 1 and <= 4) PlcInteractionCount = cfg.PlcInteractionCount;
                 RebuildPlcInteractionPoints();
                 if (cfg.PlcDataStartAddresses is { Count: > 0 })
@@ -149,6 +149,28 @@ namespace LineChart.ViewModels
                         PlcInteractionPoints[i].DataStartAddress = cfg.PlcDataStartAddresses[i];
                     }
                 }
+
+                if (cfg.PlcInteractionConfigs is { Count: > 0 })
+                {
+                    int count = Math.Min(cfg.PlcInteractionConfigs.Count, PlcInteractionPoints.Count);
+                    for (int i = 0; i < count; i++)
+                    {
+                        var item = cfg.PlcInteractionConfigs[i];
+                        var pt = PlcInteractionPoints[i];
+                        if (!string.IsNullOrWhiteSpace(item.Direction)) pt.Direction = item.Direction;
+                        if (!string.IsNullOrWhiteSpace(item.Purpose)) pt.Purpose = item.Purpose;
+                        if (!string.IsNullOrWhiteSpace(item.DataType)) pt.DataType = item.DataType;
+                        if (!string.IsNullOrWhiteSpace(item.WriteTestValue)) pt.WriteTestValue = item.WriteTestValue;
+                    }
+                }
+
+                // 还原通讯内容页设置
+                if (!string.IsNullOrWhiteSpace(cfg.VisionSendTemplate)) VisionSendTemplate = cfg.VisionSendTemplate;
+                if (cfg.VisionLineEnding is "CRLF" or "LF" or "无") VisionLineEnding = cfg.VisionLineEnding;
+                AutoSendLimitsOnChange = cfg.AutoSendLimitsOnChange;
+                if (cfg.PlcSlaveId is >= 1 and <= 247) PlcSlaveId = cfg.PlcSlaveId;
+                if (cfg.PlcPollIntervalMs >= 50) PlcPollIntervalMs = cfg.PlcPollIntervalMs;
+                if (cfg.PlcAddressMode is "直接地址" or "台达D区(+4096)") PlcAddressMode = cfg.PlcAddressMode;
 
                 // 还原上次选择的界面主题
                 if (cfg.Theme is "Dark" or "Light") ThemeName = cfg.Theme;
@@ -174,6 +196,16 @@ namespace LineChart.ViewModels
             // 如果处于开机初始化阶段，直接跳过，防止开机产生无意义的覆写
             if (_isInitializing) return;
 
+            // 阈值/工单变动时同步更新「通讯内容」下发预览（并按开关自动下发第一路）
+            if (e.PropertyName is nameof(UpperLimit) or nameof(LowerLimit) or nameof(StandardValue) or nameof(ChartTitle))
+            {
+                OnPropertyChanged(nameof(VisionSendPreview));
+                if (AutoSendLimitsOnChange && e.PropertyName is nameof(UpperLimit) or nameof(LowerLimit) && IsCommActive)
+                {
+                    _ = SendVisionLimitsAsync();
+                }
+            }
+
             // 过滤判断：只有当属于配方参数的属性发生变化时，才触发写入 config.json
             if (e.PropertyName is nameof(ChartTitle) or nameof(YUnit) or nameof(YRangeMax)
                 or nameof(UpperLimit) or nameof(StandardValue) or nameof(LowerLimit)
@@ -185,6 +217,8 @@ namespace LineChart.ViewModels
                 or nameof(SelectedPlcType) or nameof(SelectedPlcConnectionType)
                 or nameof(PlcSerialPort) or nameof(PlcBaudRate) or nameof(PlcIp) or nameof(PlcTimeout)
                 or nameof(PlcInteractionCount)
+                or nameof(VisionSendTemplate) or nameof(VisionLineEnding) or nameof(AutoSendLimitsOnChange)
+                or nameof(PlcSlaveId) or nameof(PlcPollIntervalMs) or nameof(PlcAddressMode)
                 or nameof(ThemeName) or nameof(IsKioskMode) or nameof(WakePath)
                 or nameof(WakeOnStartup))
             {
@@ -221,6 +255,19 @@ namespace LineChart.ViewModels
                 PlcTimeout = this.PlcTimeout,
                 PlcInteractionCount = this.PlcInteractionCount,
                 PlcDataStartAddresses = PlcInteractionPoints.Select(p => p.DataStartAddress).ToList(),
+                PlcInteractionConfigs = PlcInteractionPoints.Select(p => new PlcInteractionConfigItem
+                {
+                    Direction = p.Direction,
+                    Purpose = p.Purpose,
+                    DataType = p.DataType,
+                    WriteTestValue = p.WriteTestValue
+                }).ToList(),
+                VisionSendTemplate = this.VisionSendTemplate,
+                VisionLineEnding = this.VisionLineEnding,
+                AutoSendLimitsOnChange = this.AutoSendLimitsOnChange,
+                PlcSlaveId = this.PlcSlaveId,
+                PlcPollIntervalMs = this.PlcPollIntervalMs,
+                PlcAddressMode = this.PlcAddressMode,
                 Theme = this.ThemeName,
                 SingleAppMode = this.IsKioskMode,
                 WakePath = this.WakePath,

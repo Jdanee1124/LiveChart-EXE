@@ -128,6 +128,15 @@ namespace LineChart.Views
         /// </summary>
         private async void ConfirmAndClearAsync()
         {
+            if (!AuthService.Can(Permission.ClearChart))
+            {
+                if (DataContext is MainWindowViewModel vmAuth)
+                {
+                    vmAuth.StatusMessage = "权限提示：请先登录（操作员或管理员）后再清空图表";
+                }
+                return;
+            }
+
             // 防止用户连续狂点导致叠出多个确认框
             if (_clearDialogOpen) return;
             _clearDialogOpen = true;
@@ -272,7 +281,7 @@ namespace LineChart.Views
                 if (kioskVm.WakeOnStartup && !string.IsNullOrWhiteSpace(kioskVm.WakePath))
                 {
                     LogService.Info("随本程序启动，自动唤起预设目标");
-                    kioskVm.LaunchWakeTarget();
+                    kioskVm.LaunchWakeTargetOnStartup();
                 }
 
                 // 菜单「登录」：切换到左侧登录页
@@ -284,6 +293,19 @@ namespace LineChart.Views
                         if (navLogin != null) navLogin.IsChecked = true;
                     });
                 };
+
+                // 切到「查看数据」页时自动刷新磁盘上的数据文件列表
+                var navDataRecords = this.FindControl<RadioButton>("NavDataRecords");
+                if (navDataRecords != null)
+                {
+                    navDataRecords.IsCheckedChanged += (s, e) =>
+                    {
+                        if (navDataRecords.IsChecked == true)
+                        {
+                            kioskVm.RefreshCsvRecordsCommand.Execute(null);
+                        }
+                    };
+                }
             }
 
             // 判断当前界面的数据上下文是否是 MainWindowViewModel，且折线图控件已成功寻得
@@ -356,13 +378,117 @@ namespace LineChart.Views
                     });
                 };
 
-                // ========== 桥梁5：图表数据产生跳变刷新后的指标统计联动 ==========
+                // ========== 桥梁5：图表数据产生跳变刷新后的指标与超限统计联动 ==========
                 _chartControl.DataUpdated += () =>
                 {
-                    // 当图表新增了一个点，立即通知 ViewModel 刷新右下角指标栏：
-                    // 同步更新“最新值”、“全天平均值”与“累计数据总点数”
                     vm.UpdateMetrics(_chartControl.LatestValue, _chartControl.AverageValue, _chartControl.DataCount);
+                    vm.UpdateExceedStats(_chartControl.GetStatisticsSnapshot());
                 };
+
+                // ========== 桥梁7：历史 CSV 异步只读回放（10 万点后台读取，不阻塞 UI） ==========
+                vm.ReplayRequested += item =>
+                {
+                    Task.Run(() =>
+                    {
+                        bool ok = CSVApi.TryReadSeries(
+                            item.Info,
+                            out var values,
+                            out var times,
+                            out var totals,
+                            out var isNgFlags,
+                            out double std,
+                            out double upper,
+                            out double lower,
+                            out string error);
+
+                        Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+                        {
+                            if (ok)
+                            {
+                                _chartControl.LoadReplay(values, times, totals, isNgFlags, std, upper, lower, item.WorkOrder);
+                                vm.OnReplayStarted(item);
+                                LogService.Info($"回放：已加载 {item.FileName}（{values.Count} 点）");
+                            }
+                            else
+                            {
+                                vm.StatusMessage = $"[回放失败] {item.FileName}：{error}";
+                                LogService.Warn($"回放失败 {item.FileName}：{error}");
+                            }
+                        });
+                    });
+                };
+
+                vm.ReplayCloseRequested += () =>
+                {
+                    Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+                    {
+                        _chartControl.ExitReplay();
+                        vm.OnReplayStopped();
+                        vm.UpdateMetrics(_chartControl.LatestValue, _chartControl.AverageValue, _chartControl.DataCount);
+                        vm.UpdateExceedStats(_chartControl.GetStatisticsSnapshot());
+                        vm.StatusMessage = vm.IsCommActive
+                            ? "已退出回放，回到实时最新画面"
+                            : "已退出回放（当前无实时数据，图表为空）";
+                        LogService.Info("回放：已退出，恢复实时画面");
+                    });
+                };
+
+                // ========== 桥梁8：Excel 筛选导出（全部 / 仅超标 / 双表） ==========
+                vm.ExportExcelRequested += async (exportMode, selectedItem) =>
+                {
+                    try
+                    {
+                        string? csvPath = vm.IsCsvReplaying && !string.IsNullOrWhiteSpace(vm.ActiveReplayFilePath)
+                            ? vm.ActiveReplayFilePath
+                            : selectedItem?.Info.FilePath;
+
+                        string workOrder = vm.IsCsvReplaying && !string.IsNullOrWhiteSpace(vm.ReplayFileName)
+                            ? Path.GetFileNameWithoutExtension(vm.ReplayFileName)
+                            : (selectedItem != null ? selectedItem.WorkOrder : vm.ChartTitle);
+
+                        System.Collections.Generic.List<CSVApi.CsvDataRow> rows;
+                        if (!string.IsNullOrWhiteSpace(csvPath) && File.Exists(csvPath))
+                        {
+                            rows = await Task.Run(() => CSVApi.ReadRowsFast(csvPath));
+                        }
+                        else
+                        {
+                            rows = _chartControl.GetLiveExportRows(vm.ChartTitle);
+                        }
+
+                        if (rows.Count == 0)
+                        {
+                            vm.ExportStatusText = exportMode == "仅超标(NG)" ? "当前数据无超标(NG)记录" : "暂无可导出的数据";
+                            vm.StatusMessage = vm.ExportStatusText;
+                            return;
+                        }
+
+                        string outPath = await Task.Run(() => ExcelExportService.ExportToXlsx(workOrder, exportMode, rows));
+                        vm.LastExportedFilePath = outPath;
+                        vm.ExportStatusText = $"已导出：{Path.GetFileName(outPath)}";
+                        vm.StatusMessage = $"[Excel导出] {outPath}";
+                        LogService.Info($"Excel 导出完成（{exportMode}）：{outPath}");
+                    }
+                    catch (Exception ex)
+                    {
+                        vm.ExportStatusText = $"导出失败：{ex.Message}";
+                        vm.StatusMessage = vm.ExportStatusText;
+                        LogService.Error($"Excel 导出失败: {ex.Message}");
+                    }
+                };
+            }
+        }
+
+        /// <summary>
+        /// 双击数据文件行：加载该 CSV 到折线图（回放）
+        /// </summary>
+        private void OnCsvRowDoubleTapped(object? sender, TappedEventArgs e)
+        {
+            if (sender is Control control && control.DataContext is CsvRecordItem item &&
+                DataContext is MainWindowViewModel vm)
+            {
+                vm.LoadCsvRecordCommand.Execute(item);
+                e.Handled = true;
             }
         }
     }

@@ -46,6 +46,11 @@ namespace LineChart.ViewModels
         [RelayCommand]
         public void ClearData()
         {
+            if (!AuthService.Can(Permission.ClearChart))
+            {
+                StatusMessage = "权限提示：请先登录（操作员或管理员）后再清空图表";
+                return;
+            }
             OnClearDataRequested?.Invoke();
         }
 

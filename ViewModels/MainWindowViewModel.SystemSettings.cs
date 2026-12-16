@@ -80,6 +80,11 @@ namespace LineChart.ViewModels
         [RelayCommand]
         public void ToggleKioskMode()
         {
+            if (!AuthService.Can(Permission.ToggleKiosk))
+            {
+                StatusMessage = "权限提示：仅管理员可切换单应用封屏模式";
+                return;
+            }
             IsKioskMode = !IsKioskMode;
         }
 
@@ -112,6 +117,26 @@ namespace LineChart.ViewModels
         /// </summary>
         [RelayCommand]
         public void LaunchWakeTarget()
+        {
+            if (!AuthService.Can(Permission.LaunchExternal))
+            {
+                WakeStatusText = "请先登录后再执行唤起操作";
+                StatusMessage = "权限提示：请先登录后再执行外部程序唤起";
+                return;
+            }
+
+            ExecuteWakeTarget();
+        }
+
+        /// <summary>
+        /// 随程序开机自动唤起（跳过人工操作鉴权，执行已保存配置）
+        /// </summary>
+        public void LaunchWakeTargetOnStartup()
+        {
+            ExecuteWakeTarget();
+        }
+
+        private void ExecuteWakeTarget()
         {
             // 去掉首尾空白与用户可能粘贴进来的引号
             string raw = (WakePath ?? "").Trim().Trim('"');

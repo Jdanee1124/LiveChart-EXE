@@ -119,7 +119,15 @@ namespace LineChart.ViewModels
             for (int i = 0; i < target; i++)
             {
                 int address = i < oldAddresses.Count ? oldAddresses[i] : 0;
-                var point = new PlcInteractionPoint(i + 1, address);
+                string dir = i == 0 || i == 1 ? "写入" : "读取";
+                string purpose = i switch
+                {
+                    0 => "写上限",
+                    1 => "写下限",
+                    2 => "读节距",
+                    _ => "读NG/OK"
+                };
+                var point = new PlcInteractionPoint(i + 1, address, dir, purpose);
                 point.PropertyChanged += OnPlcPointChanged;
                 PlcInteractionPoints.Add(point);
             }
@@ -133,14 +141,11 @@ namespace LineChart.ViewModels
             if (!_isInitializing) SaveCurrentConfig();
         }
 
-        // ========== PLC 连接状态与启停 ==========
+        // ========== PLC 连接状态与启停（由 NModbus 独占管理底层链路） ==========
 
-        // PLC 底层连接对象（串口 / TCP / UDP 三选一）
-        private SerialPortService? _plcSerial;
-        private TcpClientService? _plcTcp;
-        private System.Net.Sockets.UdpClient? _plcUdp;
+        private PlcModbusService? _plcModbus;
 
-        // Modbus TCP 标准端口（PLC IP 未配置端口，固定用 502）
+        // Modbus TCP/UDP 标准端口（PLC IP 未配置端口，固定用 502）
         private const int PlcModbusTcpPort = 502;
 
         // PLC 是否已连接
@@ -247,12 +252,17 @@ namespace LineChart.ViewModels
         }
 
         /// <summary>
-        /// PLC 连接/断开命令
+        /// PLC 连接/断开命令（基于 NModbus RTU / TCP / UDP）
         /// </summary>
         [RelayCommand]
         private async Task TogglePlcConnectionAsync()
         {
             if (!IsPlcEnabled) return;
+            if (!AuthService.Can(Permission.EditCommunication))
+            {
+                StatusMessage = "权限提示：仅管理员可连接或配置 PLC";
+                return;
+            }
 
             // 已连接则执行断开
             if (IsPlcConnected)
@@ -267,8 +277,7 @@ namespace LineChart.ViewModels
 
             _plcLastAttemptFailed = false;
 
-            // 串口互斥校验：PLC 与通讯连接不能同时占用同一个 COM 口，
-            // 否则第二个 Open() 必定被系统拒绝，现场会误以为是硬件坏了。
+            // 串口互斥校验：PLC 与通讯连接不能同时占用同一个 COM 口
             if (IsPlcSerialMode && _serialPortService != null && _serialPortService.IsOpen
                 && string.Equals(SelectedSerialPort, PlcSerialPort, StringComparison.OrdinalIgnoreCase))
             {
@@ -279,92 +288,42 @@ namespace LineChart.ViewModels
                 return;
             }
 
-            // 开启新的连接会话：先前会话迟到的状态回调将被丢弃
             int session = ++_plcSessionId;
+            StatusMessage = IsPlcSerialMode
+                ? $"正在打开 PLC 串口 [{PlcSerialPort}, {PlcBaudRate} bps]..."
+                : $"正在连接 PLC [{PlcIp}:{PlcModbusTcpPort}]...";
 
-            if (IsPlcSerialMode)
+            _plcModbus = new PlcModbusService();
+            _plcModbus.ConnectionLost += connected =>
             {
-                StatusMessage = $"正在打开 PLC 串口 [{PlcSerialPort}, {PlcBaudRate} bps]...";
-                LogService.Info($"PLC：打开串口 [{PlcSerialPort}, {PlcBaudRate} bps]");
-                _plcSerial = new SerialPortService { PortName = PlcSerialPort, BaudRate = PlcBaudRate };
-                _plcSerial.StatusChanged += (msg, isOpen) =>
+                Avalonia.Threading.Dispatcher.UIThread.Post(() =>
                 {
-                    Avalonia.Threading.Dispatcher.UIThread.Post(() =>
-                    {
-                        if (session != _plcSessionId) return;
-                        IsPlcConnected = isOpen;
-                        UpdatePlcStatus();
-                    });
-                };
-                bool ok = _plcSerial.Open();
-                IsPlcConnected = ok;
-                if (!ok)
-                {
-                    _plcLastAttemptFailed = true;
-                    LogService.Error($"PLC：串口 [{PlcSerialPort}] 打开失败");
-                    StatusMessage = $"PLC 串口 [{PlcSerialPort}] 打开失败";
-                }
-                else
-                {
-                    StatusMessage = $"PLC 串口 [{PlcSerialPort}] 已连接";
-                    LogService.Info($"PLC：串口 [{PlcSerialPort}] 已连接");
-                }
-            }
-            else if (SelectedPlcConnectionType == "TCP")
-            {
-                StatusMessage = $"正在连接 PLC [{PlcIp}:{PlcModbusTcpPort}]...";
-                LogService.Info($"PLC：TCP 连接 {PlcIp}:{PlcModbusTcpPort}");
-                _plcTcp = new TcpClientService { TargetIp = PlcIp, TargetPort = PlcModbusTcpPort, AutoReconnect = false };
-                _plcTcp.ConnectedChanged += (connected) =>
-                {
-                    Avalonia.Threading.Dispatcher.UIThread.Post(() =>
-                    {
-                        if (session != _plcSessionId) return;
-                        IsPlcConnected = connected;
-                        UpdatePlcStatus();
-                    });
-                };
-                await _plcTcp.StartAsync();
+                    if (session != _plcSessionId) return;
+                    IsPlcConnected = connected;
+                    UpdatePlcStatus();
+                });
+            };
 
-                // StartAsync 只负责拉起后台连接看门狗，真实握手结果是异步到达的。
-                // 这里以底层真实连接状态为准，最多等待“反馈超时”时长，避免把“仍在连接中”误判成“已连接”。
-                var deadline = DateTime.UtcNow.AddMilliseconds(Math.Max(500, PlcTimeout));
-                while (!_plcTcp.IsConnected && DateTime.UtcNow < deadline && session == _plcSessionId)
-                {
-                    await Task.Delay(50);
-                }
+            var (ok, message) = await _plcModbus.ConnectAsync(
+                SelectedPlcConnectionType,
+                PlcSerialPort,
+                PlcBaudRate,
+                PlcIp,
+                PlcModbusTcpPort,
+                PlcTimeout);
 
-                bool ok = _plcTcp.IsConnected;
-                IsPlcConnected = ok;
-                if (!ok)
-                {
-                    _plcLastAttemptFailed = true;
-                    LogService.Error($"PLC：TCP 连接失败 {PlcIp}:{PlcModbusTcpPort}");
-                    StatusMessage = $"PLC 连接失败 [{PlcIp}:{PlcModbusTcpPort}]";
-                }
-                else
-                {
-                    StatusMessage = $"PLC 已连接 [{PlcIp}:{PlcModbusTcpPort}]";
-                    LogService.Info($"PLC：TCP 已连接 {PlcIp}:{PlcModbusTcpPort}");
-                }
-            }
-            else
+            if (session != _plcSessionId)
             {
-                // UDP：创建本地 UDP 套接字即视为就绪
-                try
-                {
-                    _plcUdp = new System.Net.Sockets.UdpClient();
-                    IsPlcConnected = true;
-                    StatusMessage = $"PLC UDP 已就绪（目标 {PlcIp}:{PlcModbusTcpPort}）";
-                    LogService.Info($"PLC：UDP 已就绪，目标 {PlcIp}:{PlcModbusTcpPort}");
-                }
-                catch (Exception ex)
-                {
-                    _plcLastAttemptFailed = true;
-                    LogService.Error($"PLC：UDP 初始化失败 {ex.Message}");
-                    StatusMessage = "PLC UDP 初始化失败";
-                }
+                _plcModbus.Dispose();
+                _plcModbus = null;
+                return;
             }
+
+            IsPlcConnected = ok;
+            _plcLastAttemptFailed = !ok;
+            StatusMessage = message;
+            if (ok) LogService.Info(message);
+            else LogService.Error(message);
 
             UpdatePlcStatus();
         }
@@ -374,25 +333,13 @@ namespace LineChart.ViewModels
         /// </summary>
         private void StopPlcConnection()
         {
-            // 作废当前会话：底层关闭过程中同步抛出的状态事件，其回调都将因代次过期被丢弃
             _plcSessionId++;
+            StopPlcPollingLoop();
 
-            if (_plcSerial != null)
+            if (_plcModbus != null)
             {
-                try { _plcSerial.Close(); _plcSerial.Dispose(); } catch { }
-                _plcSerial = null;
-            }
-
-            if (_plcTcp != null)
-            {
-                try { _plcTcp.Stop(); _plcTcp.Dispose(); } catch { }
-                _plcTcp = null;
-            }
-
-            if (_plcUdp != null)
-            {
-                try { _plcUdp.Close(); _plcUdp.Dispose(); } catch { }
-                _plcUdp = null;
+                try { _plcModbus.Dispose(); } catch { }
+                _plcModbus = null;
             }
 
             IsPlcConnected = false;
@@ -504,6 +451,7 @@ namespace LineChart.ViewModels
             OnPropertyChanged(nameof(IsSerialMode));
             OnPropertyChanged(nameof(IsNoneMode));
             OnPropertyChanged(nameof(CanToggleComm));
+            OnPropertyChanged(nameof(CanToggleCommAndAuth));
 
             // 3. 刷新按钮文字和指示灯
             UpdateCommButtonAndBadge();
@@ -638,6 +586,11 @@ namespace LineChart.ViewModels
         public async Task ToggleCommAsync()
         {
             if (IsNoneMode) return;
+            if (!AuthService.Can(Permission.ToggleComm))
+            {
+                StatusMessage = "权限提示：请先登录（操作员或管理员）后再启停通讯";
+                return;
+            }
 
             // 分流调用各自模式的启停方法
             if (IsServerMode)
@@ -790,8 +743,8 @@ namespace LineChart.ViewModels
             else
             {
                 // 串口互斥校验：通讯连接不能抢用 PLC 已经占用的同一个 COM 口
-                if (_plcSerial != null && _plcSerial.IsOpen
-                    && string.Equals(SelectedSerialPort, PlcSerialPort, StringComparison.OrdinalIgnoreCase))
+                if (_plcModbus != null && _plcModbus.IsConnected && _plcModbus.ConnectionMode == "串口"
+                    && string.Equals(SelectedSerialPort, _plcModbus.ActiveSerialPortName, StringComparison.OrdinalIgnoreCase))
                 {
                     StatusMessage = $"串口 [{SelectedSerialPort}] 已被 PLC 连接占用，请改用其它串口";
                     LogService.Warn($"通讯连接：串口 [{SelectedSerialPort}] 与 PLC 冲突，已阻止本次打开");
@@ -889,6 +842,7 @@ namespace LineChart.ViewModels
         {
             Avalonia.Threading.Dispatcher.UIThread.Post(() =>
             {
+                LastVisionReceivedText = $"{DateTime.Now:HH:mm:ss}  {data}";
                 OnDataReceived?.Invoke(data);
             });
         }
@@ -905,10 +859,14 @@ namespace LineChart.ViewModels
     }
 
     /// <summary>
-    /// PLC 交互明细行：行号随交互数量自动生成，用户只需填写该交互块的数据起始地址
+    /// PLC 交互明细行：行号随交互数量自动生成，同时承载「通讯内容」页的读写方向、用途与数据类型配置
     /// </summary>
     public partial class PlcInteractionPoint : ObservableObject
     {
+        public static List<string> AvailableDirections { get; } = new() { "写入", "读取" };
+        public static List<string> AvailablePurposes { get; } = new() { "写上限", "写下限", "读节距", "读NG/OK", "自定义" };
+        public static List<string> AvailableDataTypes { get; } = new() { "16位整数(×1000)", "16位整数(×1)", "32位Float" };
+
         // 行序号（从 1 开始）
         public int Index { get; }
 
@@ -919,10 +877,39 @@ namespace LineChart.ViewModels
         [ObservableProperty]
         private int _dataStartAddress;
 
-        public PlcInteractionPoint(int index, int dataStartAddress)
+        // 读写方向（写入 / 读取）
+        [ObservableProperty]
+        private string _direction;
+
+        // 业务用途（写上限 / 写下限 / 读节距 / 读NG/OK / 自定义）
+        [ObservableProperty]
+        private string _purpose;
+
+        // 寄存器编码格式
+        [ObservableProperty]
+        private string _dataType = "16位整数(×1000)";
+
+        // 手动写入测试值（当用途为自定义或手动测试时使用）
+        [ObservableProperty]
+        private string _writeTestValue = "0";
+
+        // 最近一次读写回显结果
+        [ObservableProperty]
+        private string _lastResultText = "待执行";
+
+        public bool IsWriteDirection => Direction == "写入";
+
+        partial void OnDirectionChanged(string value)
+        {
+            OnPropertyChanged(nameof(IsWriteDirection));
+        }
+
+        public PlcInteractionPoint(int index, int dataStartAddress, string direction = "写入", string purpose = "写上限")
         {
             Index = index;
             _dataStartAddress = dataStartAddress;
+            _direction = direction;
+            _purpose = purpose;
         }
     }
 }

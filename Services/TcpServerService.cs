@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.IO;
 using System.Net;
 using System.Net.Sockets;
@@ -33,6 +34,10 @@ namespace LineChart.Services
 
         // 当前在线连接的客户端物理数量统计（线程安全计数）
         private int _connectedClients = 0;
+
+        // 已连入客户端的发送句柄表（用于向第一路视觉客户端下发上下限/指令）
+        private int _nextClientId = 0;
+        private readonly ConcurrentDictionary<int, (NetworkStream Stream, SemaphoreSlim WriteLock)> _clientStreams = new();
 
         // 快捷属性：判断 TCP 服务端是否正处于物理监听运行中
         public bool IsRunning => _listener != null;
@@ -107,6 +112,7 @@ namespace LineChart.Services
 
                     // 获取连入客户端的远程 IP 和端口字符串（如 "127.0.0.1:54321"）
                     string remoteEp = client.Client.RemoteEndPoint?.ToString() ?? "未知客户端";
+                    int clientId = Interlocked.Increment(ref _nextClientId);
 
                     // 使用 Interlocked.Increment 进行多线程原子安全加 1
                     Interlocked.Increment(ref _connectedClients);
@@ -116,7 +122,7 @@ namespace LineChart.Services
                     StatusChanged?.Invoke($"客户端已连接 [{remoteEp}]", true);
 
                     // 为每一个连入的客户端开辟一个专属的独立工作线程去处理数据，互不阻塞干扰
-                    _ = Task.Run(() => HandleClientAsync(client, remoteEp, token), token);
+                    _ = Task.Run(() => HandleClientAsync(clientId, client, remoteEp, token), token);
                 }
                 catch (OperationCanceledException)
                 {
@@ -135,46 +141,55 @@ namespace LineChart.Services
         /// <summary>
         /// 针对单个已连接客户端的数据收发流水线
         /// </summary>
-        private async Task HandleClientAsync(TcpClient client, string remoteEp, CancellationToken token)
+        private async Task HandleClientAsync(int clientId, TcpClient client, string remoteEp, CancellationToken token)
         {
             // 分配 8KB 临时内存接收数据包
             byte[] buffer = new byte[8192];
             using (client)
             using (var stream = client.GetStream())
+            using (var writeLock = new SemaphoreSlim(1, 1))
             {
-                // 只要该客户端没有断开，循环读取数据
-                while (!token.IsCancellationRequested && client.Connected)
+                _clientStreams[clientId] = (stream, writeLock);
+                try
                 {
-                    try
+                    // 只要该客户端没有断开，循环读取数据
+                    while (!token.IsCancellationRequested && client.Connected)
                     {
-                        // 异步读取从客户端冲入的网络数据
-                        int bytesRead = await stream.ReadAsync(buffer, 0, buffer.Length, token);
-                        if (bytesRead == 0) break; // 读取到 0 字节代表对端已主动挂断
-
-                        // 将收到的字节流还原为文本
-                        string text = Encoding.UTF8.GetString(buffer, 0, bytesRead);
-                        if (!string.IsNullOrWhiteSpace(text))
+                        try
                         {
-                            try
+                            // 异步读取从客户端冲入的网络数据
+                            int bytesRead = await stream.ReadAsync(buffer, 0, buffer.Length, token);
+                            if (bytesRead == 0) break; // 读取到 0 字节代表对端已主动挂断
+
+                            // 将收到的字节流还原为文本
+                            string text = Encoding.UTF8.GetString(buffer, 0, bytesRead);
+                            if (!string.IsNullOrWhiteSpace(text))
                             {
-                                // 抛给订阅事件，进入折线图实时绘制通道
-                                DataReceived?.Invoke(text.Trim());
-                            }
-                            catch (Exception ex)
-                            {
-                                LogService.Error($"数据处理异常: {ex.Message}");
+                                try
+                                {
+                                    // 抛给订阅事件，进入折线图实时绘制通道
+                                    DataReceived?.Invoke(text.Trim());
+                                }
+                                catch (Exception ex)
+                                {
+                                    LogService.Error($"数据处理异常: {ex.Message}");
+                                }
                             }
                         }
+                        catch (OperationCanceledException)
+                        {
+                            break;
+                        }
+                        catch (Exception ex)
+                        {
+                            LogService.Error($"数据接收中断 [{remoteEp}]: {ex.Message}");
+                            break;
+                        }
                     }
-                    catch (OperationCanceledException)
-                    {
-                        break;
-                    }
-                    catch (Exception ex)
-                    {
-                        LogService.Error($"数据接收中断 [{remoteEp}]: {ex.Message}");
-                        break;
-                    }
+                }
+                finally
+                {
+                    _clientStreams.TryRemove(clientId, out _);
                 }
             }
 
@@ -199,11 +214,48 @@ namespace LineChart.Services
         }
 
         /// <summary>
+        /// 向当前所有已连入的 TCP 客户端广播发送文本指令
+        /// </summary>
+        public async Task<int> BroadcastAsync(string payload)
+        {
+            if (!IsRunning || _clientStreams.IsEmpty) return 0;
+
+            byte[] bytes = Encoding.UTF8.GetBytes(payload);
+            int sentCount = 0;
+
+            foreach (var kv in _clientStreams)
+            {
+                var (stream, writeLock) = kv.Value;
+                try
+                {
+                    await writeLock.WaitAsync();
+                    try
+                    {
+                        await stream.WriteAsync(bytes, 0, bytes.Length);
+                        await stream.FlushAsync();
+                        sentCount++;
+                    }
+                    finally
+                    {
+                        writeLock.Release();
+                    }
+                }
+                catch (Exception ex)
+                {
+                    LogService.Warn($"TCP 服务端发送至客户端 #{kv.Key} 失败: {ex.Message}");
+                }
+            }
+
+            return sentCount;
+        }
+
+        /// <summary>
         /// 停止服务端监听并断开所有连接
         /// </summary>
         public void Stop()
         {
             _cts?.Cancel();
+            _clientStreams.Clear();
             try
             {
                 // 停止底层 Socket 端口绑定，释放端口给其他程序使用

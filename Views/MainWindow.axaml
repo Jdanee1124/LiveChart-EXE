@@ -194,6 +194,21 @@
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="CornerRadius" Value="7"/>
         </Style>
+
+        <!-- 查看数据页：可双击的数据文件行 -->
+        <Style Selector="Border.csvrow">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="5"/>
+            <Setter Property="Padding" Value="8,6"/>
+            <Setter Property="Margin" Value="0,2"/>
+            <Setter Property="Cursor" Value="Hand"/>
+        </Style>
+        <Style Selector="Border.csvrow:pointerover">
+            <Setter Property="Background" Value="{DynamicResource ChartBtnHoverBg}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderMain}"/>
+        </Style>
         <Style Selector="TextBlock.label">
             <Setter Property="Foreground" Value="{DynamicResource TextTertiary}"/>
             <Setter Property="FontSize" Value="10.5"/>
@@ -356,7 +371,7 @@
                     </MenuItem>
 
                     <MenuItem Header="数据(D)">
-                        <MenuItem Header="查看今日 CSV" Command="{Binding ViewDataCommand}"/>
+                        <MenuItem Header="查看当前 CSV" Command="{Binding ViewDataCommand}"/>
                         <MenuItem Header="打开存储目录" Command="{Binding OpenFolderCommand}"/>
                         <MenuItem Header="清空图表" Command="{Binding ClearDataCommand}"/>
                     </MenuItem>
@@ -378,13 +393,6 @@
                         <MenuItem Header="日志" Command="{Binding OpenLogCommand}"/>
                     </MenuItem>
                 </Menu>
-
-                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="5"
-                            VerticalAlignment="Center" Margin="0,0,10,0">
-                    <Path Data="M9,16.2L4.8,12L3.4,13.4L9,19L21,7L19.6,5.6L9,16.2Z"
-                          Fill="{DynamicResource SuccessDot}" Width="10" Height="10" Stretch="Uniform" VerticalAlignment="Center"/>
-                    <TextBlock Text="配置已自动保存" Foreground="{DynamicResource TextFaint}" FontSize="10.5" VerticalAlignment="Center"/>
-                </StackPanel>
             </Grid>
         </Border>
 
@@ -467,15 +475,15 @@
                                     </StackPanel>
                                 </RadioButton>
 
-                                <Button Classes="paramaction" Theme="{StaticResource ParamActionItem}"
-                                        Command="{Binding ViewDataCommand}" ToolTip.Tip="用 Excel 打开今日数据">
+                                <RadioButton x:Name="NavDataRecords" GroupName="ParamNav" Classes="paramnav"
+                                             Theme="{StaticResource ParamNavItem}" ToolTip.Tip="查看数据（历史 CSV 回放）">
                                     <StackPanel Orientation="Vertical" Spacing="3" HorizontalAlignment="Center">
                                         <Path Data="M3,13H5V11H3V13M3,17H5V15H3V17M3,9H5V7H3V9M7,13H21V11H7V13M7,17H21V15H7V17M7,9V7H21V9H7Z"
                                               Width="15" Height="15" Stretch="Uniform" HorizontalAlignment="Center"/>
                                         <TextBlock Text="查看数据" FontSize="9" TextWrapping="Wrap"
                                                    TextAlignment="Center" MaxWidth="50" HorizontalAlignment="Center"/>
                                     </StackPanel>
-                                </Button>
+                                </RadioButton>
 
                                 <RadioButton x:Name="NavTools" GroupName="ParamNav" Classes="paramnav"
                                              Theme="{StaticResource ParamNavItem}" ToolTip.Tip="工具">
@@ -540,6 +548,68 @@
                                                        TextWrapping="Wrap"/>
                                         </StackPanel>
                                     </Border>
+
+                                    <!-- 管理员专属：自建账号安全管理（仅管理员可见） -->
+                                    <Border Classes="card" Padding="12" IsVisible="{Binding IsAdmin}">
+                                        <StackPanel Orientation="Vertical" Spacing="10">
+                                            <TextBlock Text="账号管理" Foreground="{DynamicResource TextMuted}" FontSize="10.5" FontWeight="SemiBold"/>
+
+                                            <ListBox ItemsSource="{Binding ManagedUsers}" SelectedItem="{Binding SelectedManagedUser}"
+                                                     Background="{DynamicResource InputBg}" BorderBrush="{DynamicResource InputBorder}" BorderThickness="1"
+                                                     CornerRadius="5" MaxHeight="132" Padding="2">
+                                                <ListBox.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <Grid ColumnDefinitions="*,Auto,Auto" Margin="4,2">
+                                                            <TextBlock Text="{Binding UserName}" FontSize="11" FontWeight="SemiBold"
+                                                                       Foreground="{DynamicResource TextSecondary}" VerticalAlignment="Center"/>
+                                                            <TextBlock Grid.Column="1" Text="{Binding RoleDisplay}" FontSize="10"
+                                                                       Foreground="{DynamicResource Accent}" Margin="8,0" VerticalAlignment="Center"/>
+                                                            <TextBlock Grid.Column="2" Text="{Binding TagDisplay}" FontSize="9.5"
+                                                                       Foreground="{DynamicResource TextFaint}" VerticalAlignment="Center"/>
+                                                        </Grid>
+                                                    </DataTemplate>
+                                                </ListBox.ItemTemplate>
+                                            </ListBox>
+
+                                            <Border Height="1" Background="{DynamicResource BorderMain}"/>
+
+                                            <Grid ColumnDefinitions="*,8,*">
+                                                <StackPanel Grid.Column="0" Orientation="Vertical" Spacing="4">
+                                                    <TextBlock Classes="label" Text="新账号名"/>
+                                                    <TextBox Classes="param" Text="{Binding NewAccountName, Mode=TwoWay}" PlaceholderText="2~24位"/>
+                                                </StackPanel>
+                                                <StackPanel Grid.Column="2" Orientation="Vertical" Spacing="4">
+                                                    <TextBlock Classes="label" Text="角色等级"/>
+                                                    <ComboBox Classes="param" ItemsSource="{Binding ManageableRoles}" SelectedItem="{Binding NewAccountRole}"/>
+                                                </StackPanel>
+                                            </Grid>
+
+                                            <StackPanel Orientation="Vertical" Spacing="4">
+                                                <TextBlock Classes="label" Text="账号密码 / 重置新密码"/>
+                                                <TextBox Classes="param" Text="{Binding NewAccountPassword, Mode=TwoWay}" PasswordChar="●" PlaceholderText="至少 4 位"/>
+                                            </StackPanel>
+
+                                            <StackPanel Orientation="Vertical" Spacing="4">
+                                                <TextBlock Classes="label" Text="管理员密码确认"/>
+                                                <TextBox Classes="param" Text="{Binding AdminConfirmPassword, Mode=TwoWay}" PasswordChar="●"/>
+                                            </StackPanel>
+
+                                            <WrapPanel Orientation="Horizontal" ItemSpacing="6" LineSpacing="6">
+                                                <Button Content="新建账号" FontSize="10.5" FontWeight="SemiBold" Padding="10,5"
+                                                        Background="{DynamicResource PrimaryBtnBg}" Foreground="White" BorderBrush="{DynamicResource PrimaryBtnBorder}" BorderThickness="1"
+                                                        CornerRadius="5" Command="{Binding CreateAccountCommand}"/>
+                                                <Button Content="重置选中密码" FontSize="10.5" Padding="10,5"
+                                                        Background="{DynamicResource BorderMain}" Foreground="{DynamicResource TextSecondary}" BorderBrush="{DynamicResource ControlBorderStrong}" BorderThickness="1"
+                                                        CornerRadius="5" Command="{Binding ResetAccountPasswordCommand}"/>
+                                                <Button Content="删除选中" FontSize="10.5" Padding="10,5"
+                                                        Background="{DynamicResource DangerBoxBg}" Foreground="{DynamicResource DangerBoxText}" BorderBrush="{DynamicResource DangerBoxBorder}" BorderThickness="1"
+                                                        CornerRadius="5" Command="{Binding DeleteAccountCommand}"/>
+                                            </WrapPanel>
+
+                                            <TextBlock Text="{Binding AccountManageStatus}" Foreground="{DynamicResource TextTertiary}"
+                                                       FontSize="10" TextWrapping="Wrap"/>
+                                        </StackPanel>
+                                    </Border>
                                 </StackPanel>
                             </ScrollViewer>
 
@@ -582,18 +652,19 @@
                                                 <Button Content="连接" FontSize="11" FontWeight="SemiBold" Padding="14,5"
                                                         Background="{DynamicResource PrimaryBtnBg}" Foreground="White" BorderBrush="{DynamicResource PrimaryBtnBorder}" BorderThickness="1"
                                                         CornerRadius="5" Command="{Binding ToggleCommCommand}"
-                                                        IsEnabled="{Binding CanToggleComm}"
+                                                        IsEnabled="{Binding CanToggleCommAndAuth}"
                                                         IsVisible="{Binding !IsCommActive}"/>
                                                 <Button Content="停止" FontSize="11" FontWeight="SemiBold" Padding="14,5"
                                                         Background="{DynamicResource DangerBoxBg}" Foreground="{DynamicResource DangerBoxText}" BorderBrush="{DynamicResource DangerBoxBorder}" BorderThickness="1"
                                                         CornerRadius="5" Command="{Binding ToggleCommCommand}"
+                                                        IsEnabled="{Binding CanOperateComm}"
                                                         IsVisible="{Binding IsCommActive}"/>
                                             </StackPanel>
                                         </Grid>
                                     </Border>
 
-                                    <!-- 通讯参数卡片 -->
-                                    <Border Classes="card" Padding="12">
+                                    <!-- 通讯参数卡片（仅管理员可修改） -->
+                                    <Border Classes="card" Padding="12" IsEnabled="{Binding CanEditCommunication}">
                                         <StackPanel Orientation="Vertical" Spacing="10">
 
                                             <Grid ColumnDefinitions="*,10,*">
@@ -664,15 +735,6 @@
                                         </StackPanel>
                                     </Border>
 
-                                    <!-- 状态提示 -->
-                                    <Border Background="{DynamicResource SuccessBoxBg}" BorderBrush="{DynamicResource SuccessBoxBorder}" BorderThickness="1" CornerRadius="6" Padding="10,8">
-                                        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                                            <Ellipse Width="7" Height="7" Fill="{DynamicResource SuccessDot}" VerticalAlignment="Center"/>
-                                            <TextBlock Text="参数已载入，修改后自动保存至 config.json" Foreground="{DynamicResource SuccessBoxText}" FontSize="10.5"
-                                                       TextWrapping="Wrap"/>
-                                        </StackPanel>
-                                    </Border>
-
                                     </StackPanel>
 
                                     <!-- PLC连接：独立参数页 -->
@@ -689,7 +751,8 @@
                                                                    FontSize="10.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
                                                     </StackPanel>
                                                 </StackPanel>
-                                                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center"
+                                                            IsEnabled="{Binding CanEditCommunication}">
                                                     <Button Content="连接" FontSize="11" FontWeight="SemiBold" Padding="14,5"
                                                             Background="{DynamicResource PrimaryBtnBg}" Foreground="White" BorderBrush="{DynamicResource PrimaryBtnBorder}" BorderThickness="1"
                                                             CornerRadius="5" Command="{Binding TogglePlcConnectionCommand}"
@@ -703,7 +766,7 @@
                                             </Grid>
                                         </Border>
 
-                                        <Border Classes="card" Padding="12">
+                                        <Border Classes="card" Padding="12" IsEnabled="{Binding CanEditCommunication}">
                                             <StackPanel Orientation="Vertical" Spacing="10">
                                                 <Grid ColumnDefinitions="*,10,*" RowDefinitions="Auto,10,Auto,10,Auto">
                                                     <StackPanel Grid.Row="0" Grid.Column="0" Orientation="Vertical" Spacing="4" Classes="field">
@@ -781,17 +844,180 @@
                                 </StackPanel>
                             </ScrollViewer>
 
-                            <!-- 页 1-2：通讯内容（参数块暂不设置，先占位） -->
+                            <!-- 页 1-2：通讯内容（第一路视觉发送 + 第二路 PLC Modbus 读写任务） -->
                             <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
                                           IsVisible="{Binding IsChecked, ElementName=NavCommContent}">
                                 <StackPanel Orientation="Vertical" Spacing="12" Margin="14,14,14,18">
-                                    <StackPanel Orientation="Vertical" Spacing="3">
-                                        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                                            <Path Data="M19,3H5A2,2 0 0,0 3,5V19A2,2 0 0,0 5,21H19A2,2 0 0,0 21,19V5A2,2 0 0,0 19,3M19,19H5V5H19V19M7,7H17V9H7V7M7,11H17V13H7V11M7,15H14V17H7V15Z"
-                                                  Fill="{DynamicResource Accent}" Width="15" Height="15" Stretch="Uniform" VerticalAlignment="Center"/>
-                                            <TextBlock Text="通讯内容" Foreground="{DynamicResource TextPrimary}" FontSize="14" FontWeight="SemiBold"/>
-                                        </StackPanel>
+                                    <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                        <Path Data="M19,3H5A2,2 0 0,0 3,5V19A2,2 0 0,0 5,21H19A2,2 0 0,0 21,19V5A2,2 0 0,0 19,3M19,19H5V5H19V19M7,7H17V9H7V7M7,11H17V13H7V11M7,15H14V17H7V15Z"
+                                              Fill="{DynamicResource Accent}" Width="15" Height="15" Stretch="Uniform" VerticalAlignment="Center"/>
+                                        <TextBlock Text="通讯内容" Foreground="{DynamicResource TextPrimary}" FontSize="14" FontWeight="SemiBold"/>
                                     </StackPanel>
+
+                                    <!-- 卡片 1：第一路 · 视觉 / 主通讯发送 -->
+                                    <Border Classes="card" Padding="12">
+                                        <StackPanel Orientation="Vertical" Spacing="9">
+                                            <Grid ColumnDefinitions="*,Auto">
+                                                <TextBlock Text="第一路 · 视觉 / 主通讯发送" Foreground="{DynamicResource TextMuted}"
+                                                           FontSize="10.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                                <TextBlock Grid.Column="1" Text="{Binding ConnectionBadgeText}"
+                                                           Foreground="{Binding ConnectionBadgeColor}" FontSize="10" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                            </Grid>
+
+                                            <StackPanel Orientation="Vertical" Spacing="4">
+                                                <TextBlock Classes="label" Text="下发模板"/>
+                                                <TextBox Classes="param" Text="{Binding VisionSendTemplate, Mode=TwoWay}"
+                                                         ToolTip.Tip="支持占位符：{Upper} {Lower} {Std} {Order}"/>
+                                            </StackPanel>
+
+                                            <Grid ColumnDefinitions="*,8,Auto">
+                                                <StackPanel Grid.Column="0" Orientation="Vertical" Spacing="4">
+                                                    <TextBlock Classes="label" Text="行尾结束符"/>
+                                                    <ComboBox Classes="param" ItemsSource="{Binding VisionLineEndings}"
+                                                              SelectedItem="{Binding VisionLineEnding}"/>
+                                                </StackPanel>
+                                                <StackPanel Grid.Column="2" Orientation="Vertical" Spacing="4" VerticalAlignment="Bottom">
+                                                    <TextBlock Classes="label" Text="改阈值自动发"/>
+                                                    <ToggleButton Theme="{StaticResource UiSwitch}"
+                                                                  IsChecked="{Binding AutoSendLimitsOnChange, Mode=TwoWay}"
+                                                                  HorizontalAlignment="Center" Margin="0,6,0,6"/>
+                                                </StackPanel>
+                                            </Grid>
+
+                                            <!-- 报文预览与下发按钮 -->
+                                            <Border Background="{DynamicResource InfoBoxBg}" BorderBrush="{DynamicResource CardBorder}"
+                                                    BorderThickness="1" CornerRadius="5" Padding="8,6">
+                                                <Grid ColumnDefinitions="*,Auto">
+                                                    <StackPanel Orientation="Vertical" Spacing="2" VerticalAlignment="Center">
+                                                        <TextBlock Text="待发预览" Foreground="{DynamicResource TextFaint}" FontSize="9.5"/>
+                                                        <TextBlock Text="{Binding VisionSendPreview}" Foreground="{DynamicResource TextSecondary}"
+                                                                   FontSize="10.5" TextWrapping="Wrap"/>
+                                                    </StackPanel>
+                                                    <Button Grid.Column="1" Content="下发上下限" FontSize="10.5" FontWeight="SemiBold"
+                                                            Padding="10,5" Margin="8,0,0,0" VerticalAlignment="Center"
+                                                            Background="{DynamicResource PrimaryBtnBg}" Foreground="White"
+                                                            BorderBrush="{DynamicResource PrimaryBtnBorder}" BorderThickness="1" CornerRadius="5"
+                                                            Command="{Binding SendVisionLimitsCommand}"/>
+                                                </Grid>
+                                            </Border>
+
+                                            <!-- 自定义报文调试发送 -->
+                                            <StackPanel Orientation="Vertical" Spacing="4">
+                                                <TextBlock Classes="label" Text="自定义调试报文"/>
+                                                <Grid ColumnDefinitions="*,6,Auto">
+                                                    <TextBox Grid.Column="0" Classes="param" Text="{Binding CustomSendPayload, Mode=TwoWay}"
+                                                             PlaceholderText="输入任意指令测试发送"/>
+                                                    <Button Grid.Column="2" Content="发送" FontSize="10.5" Padding="12,5"
+                                                            Background="{DynamicResource BorderMain}" Foreground="{DynamicResource TextSecondary}"
+                                                            BorderBrush="{DynamicResource ControlBorderStrong}" BorderThickness="1" CornerRadius="5"
+                                                            Command="{Binding SendCustomVisionCommand}"/>
+                                                </Grid>
+                                            </StackPanel>
+
+                                            <Border Height="1" Background="{DynamicResource BorderMain}"/>
+
+                                            <StackPanel Orientation="Vertical" Spacing="3">
+                                                <TextBlock Text="{Binding LastVisionSentText, StringFormat='最近发送：{0}'}"
+                                                           Foreground="{DynamicResource TextTertiary}" FontSize="9.5" TextTrimming="CharacterEllipsis"/>
+                                                <TextBlock Text="{Binding LastVisionReceivedText, StringFormat='最近接收：{0}'}"
+                                                           Foreground="{DynamicResource TextTertiary}" FontSize="9.5" TextTrimming="CharacterEllipsis"/>
+                                            </StackPanel>
+                                        </StackPanel>
+                                    </Border>
+
+                                    <!-- 卡片 2：第二路 · PLC Modbus 读写交互 -->
+                                    <Border Classes="card" Padding="12">
+                                        <StackPanel Orientation="Vertical" Spacing="9">
+                                            <Grid ColumnDefinitions="*,Auto">
+                                                <TextBlock Text="第二路 · PLC Modbus 交互" Foreground="{DynamicResource TextMuted}"
+                                                           FontSize="10.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                                <TextBlock Grid.Column="1" Text="{Binding PlcStatusText}"
+                                                           Foreground="{Binding PlcStatusColor}" FontSize="10" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                            </Grid>
+
+                                            <Grid ColumnDefinitions="*,8,*,8,*">
+                                                <StackPanel Grid.Column="0" Orientation="Vertical" Spacing="4">
+                                                    <TextBlock Classes="label" Text="从站号"/>
+                                                    <TextBox Classes="param" Text="{Binding PlcSlaveId, Mode=TwoWay, Converter={StaticResource SafeInt}}"/>
+                                                </StackPanel>
+                                                <StackPanel Grid.Column="2" Orientation="Vertical" Spacing="4">
+                                                    <TextBlock Classes="label" Text="轮询(ms)"/>
+                                                    <TextBox Classes="param" Text="{Binding PlcPollIntervalMs, Mode=TwoWay, Converter={StaticResource SafeInt}}"/>
+                                                </StackPanel>
+                                                <StackPanel Grid.Column="4" Orientation="Vertical" Spacing="4">
+                                                    <TextBlock Classes="label" Text="地址规则"/>
+                                                    <ComboBox Classes="param" ItemsSource="{Binding PlcAddressModes}"
+                                                              SelectedItem="{Binding PlcAddressMode}"/>
+                                                </StackPanel>
+                                            </Grid>
+
+                                            <Border Height="1" Background="{DynamicResource BorderMain}"/>
+
+                                            <!-- 交互明细行（与 PLC连接 页的交互数量 1~4 实时同步） -->
+                                            <ItemsControl ItemsSource="{Binding PlcInteractionPoints}">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <Border Background="{DynamicResource InfoBoxBg}" BorderBrush="{DynamicResource CardBorder}"
+                                                                BorderThickness="1" CornerRadius="6" Padding="9,8" Margin="0,0,0,7">
+                                                            <StackPanel Orientation="Vertical" Spacing="6">
+                                                                <Grid ColumnDefinitions="Auto,*,Auto">
+                                                                    <TextBlock Text="{Binding Title}" FontSize="11" FontWeight="SemiBold"
+                                                                               Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center"/>
+                                                                    <TextBlock Grid.Column="1" Text="{Binding DataStartAddress, StringFormat='起始地址：{0}'}"
+                                                                               FontSize="10" Foreground="{DynamicResource TextFaint}"
+                                                                               Margin="8,0,0,0" VerticalAlignment="Center"/>
+                                                                    <Button Grid.Column="2" Content="执行" FontSize="10" Padding="10,3"
+                                                                            Background="{DynamicResource PrimaryBtnBg}" Foreground="White"
+                                                                            BorderBrush="{DynamicResource PrimaryBtnBorder}" BorderThickness="1" CornerRadius="4"
+                                                                            Command="{Binding DataContext.ExecutePlcInteractionCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                            CommandParameter="{Binding}"/>
+                                                                </Grid>
+
+                                                                <Grid ColumnDefinitions="*,6,*">
+                                                                    <ComboBox Grid.Column="0" Classes="param"
+                                                                              ItemsSource="{Binding AvailableDirections}"
+                                                                              SelectedItem="{Binding Direction}"/>
+                                                                    <ComboBox Grid.Column="2" Classes="param"
+                                                                              ItemsSource="{Binding AvailablePurposes}"
+                                                                              SelectedItem="{Binding Purpose}"/>
+                                                                </Grid>
+
+                                                                <Grid ColumnDefinitions="*,6,*">
+                                                                    <ComboBox Grid.Column="0" Classes="param"
+                                                                              ItemsSource="{Binding AvailableDataTypes}"
+                                                                              SelectedItem="{Binding DataType}"/>
+                                                                    <TextBox Grid.Column="2" Classes="param"
+                                                                             Text="{Binding WriteTestValue, Mode=TwoWay}"
+                                                                             IsEnabled="{Binding IsWriteDirection}"
+                                                                             PlaceholderText="测试写入值"/>
+                                                                </Grid>
+
+                                                                <TextBlock Text="{Binding LastResultText, StringFormat='回显：{0}'}"
+                                                                           Foreground="{DynamicResource TextTertiary}" FontSize="9.5"
+                                                                           TextTrimming="CharacterEllipsis"/>
+                                                            </StackPanel>
+                                                        </Border>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+
+                                            <Grid ColumnDefinitions="*,8,*">
+                                                <Button Grid.Column="0" Content="写入全部" FontSize="10.5" Padding="10,5"
+                                                        HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                                                        Background="{DynamicResource BorderMain}" Foreground="{DynamicResource TextSecondary}"
+                                                        BorderBrush="{DynamicResource ControlBorderStrong}" BorderThickness="1" CornerRadius="5"
+                                                        Command="{Binding WriteAllPlcPointsCommand}"/>
+                                                <Button Grid.Column="2" Content="{Binding PlcPollingButtonText}" FontSize="10.5" FontWeight="SemiBold"
+                                                        Padding="10,5" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                                                        Background="{DynamicResource PrimaryBtnBg}" Foreground="White"
+                                                        BorderBrush="{DynamicResource PrimaryBtnBorder}" BorderThickness="1" CornerRadius="5"
+                                                        Command="{Binding TogglePlcPollingCommand}"/>
+                                            </Grid>
+
+                                            <TextBlock Text="{Binding PlcContentStatusText}" Foreground="{DynamicResource TextTertiary}"
+                                                       FontSize="10" TextWrapping="Wrap"/>
+                                        </StackPanel>
+                                    </Border>
                                 </StackPanel>
                             </ScrollViewer>
 
@@ -810,12 +1036,13 @@
 
                                     <Border Classes="card" Padding="12">
                                         <StackPanel Orientation="Vertical" Spacing="12">
-                                            <StackPanel Orientation="Vertical" Spacing="4">
+                                            <StackPanel Orientation="Vertical" Spacing="4" IsEnabled="{Binding CanEditWorkOrder}">
                                                 <TextBlock Classes="label" Text="工单号"/>
                                                 <TextBox Classes="param" Text="{Binding ChartTitle, Mode=TwoWay}"
                                                          ToolTip.Tip="当前工单号（决定 CSV 文件名与图表标题）"/>
                                             </StackPanel>
 
+                                            <StackPanel Orientation="Vertical" Spacing="12" IsEnabled="{Binding CanEditThreshold}">
                                             <Grid ColumnDefinitions="*,10,*">
                                                 <StackPanel Grid.Column="0" Orientation="Vertical" Spacing="4">
                                                     <TextBlock Classes="label" Text="Y 轴单位"/>
@@ -858,12 +1085,153 @@
                                                     <TextBlock Text="{Binding YUnit}" Foreground="{DynamicResource TextFaint}" FontSize="10" VerticalAlignment="Center"/>
                                                 </StackPanel>
                                             </Grid>
+                                            </StackPanel>
                                         </StackPanel>
                                     </Border>
                                 </StackPanel>
                             </ScrollViewer>
 
-                            <!-- 页 4：工具 -->
+                            <!-- 页 4：查看数据（历史回放 + 超限统计 + Excel 筛选导出） -->
+                            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                                          IsVisible="{Binding IsChecked, ElementName=NavDataRecords}">
+                                <StackPanel Orientation="Vertical" Spacing="12" Margin="14,14,14,18">
+
+                                    <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                        <Path Data="M3,13H5V11H3V13M3,17H5V15H3V17M3,9H5V7H3V9M7,13H21V11H7V13M7,17H21V15H7V17M7,9V7H21V9H7Z"
+                                              Fill="{DynamicResource Accent}" Width="15" Height="15" Stretch="Uniform" VerticalAlignment="Center"/>
+                                        <TextBlock Text="查看数据" Foreground="{DynamicResource TextPrimary}" FontSize="14" FontWeight="SemiBold"/>
+                                    </StackPanel>
+
+                                    <!-- 超限统计卡片 -->
+                                    <Border Classes="card" Padding="12">
+                                        <StackPanel Orientation="Vertical" Spacing="8">
+                                            <Grid ColumnDefinitions="*,Auto">
+                                                <TextBlock Text="超限统计" Foreground="{DynamicResource TextMuted}"
+                                                           FontSize="10.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                                <TextBlock Grid.Column="1" Text="{Binding StatPassRateText, StringFormat='合格率 {0}'}"
+                                                           Foreground="{DynamicResource Accent}" FontSize="10.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                            </Grid>
+
+                                            <Grid ColumnDefinitions="*,6,*,6,*">
+                                                <Border Grid.Column="0" Background="{DynamicResource InfoBoxBg}" BorderBrush="{DynamicResource CardBorder}" BorderThickness="1" CornerRadius="5" Padding="8,6">
+                                                    <StackPanel Orientation="Vertical" Spacing="2">
+                                                        <TextBlock Text="总数" Foreground="{DynamicResource TextFaint}" FontSize="9.5"/>
+                                                        <TextBlock Text="{Binding StatTotalCount}" Foreground="{DynamicResource TextPrimary}" FontSize="13" FontWeight="Bold"/>
+                                                    </StackPanel>
+                                                </Border>
+                                                <Border Grid.Column="2" Background="{DynamicResource SuccessBoxBg}" BorderBrush="{DynamicResource SuccessBoxBorder}" BorderThickness="1" CornerRadius="5" Padding="8,6">
+                                                    <StackPanel Orientation="Vertical" Spacing="2">
+                                                        <TextBlock Text="OK" Foreground="{DynamicResource SuccessBoxText}" FontSize="9.5"/>
+                                                        <TextBlock Text="{Binding StatOkCount}" Foreground="{DynamicResource SuccessCount}" FontSize="13" FontWeight="Bold"/>
+                                                    </StackPanel>
+                                                </Border>
+                                                <Border Grid.Column="4" Background="{DynamicResource DangerBoxBg}" BorderBrush="{DynamicResource DangerBoxBorder}" BorderThickness="1" CornerRadius="5" Padding="8,6">
+                                                    <StackPanel Orientation="Vertical" Spacing="2">
+                                                        <TextBlock Text="NG" Foreground="{DynamicResource DangerBoxText}" FontSize="9.5"/>
+                                                        <TextBlock Text="{Binding StatNgCount}" Foreground="{DynamicResource Danger}" FontSize="13" FontWeight="Bold"/>
+                                                    </StackPanel>
+                                                </Border>
+                                            </Grid>
+
+                                            <!-- 超限点及所在米数明细 -->
+                                            <Border Background="{DynamicResource InputBg}" BorderBrush="{DynamicResource InputBorder}" BorderThickness="1"
+                                                    CornerRadius="5" Padding="6" IsVisible="{Binding HasExceedPoints}">
+                                                <ScrollViewer MaxHeight="110" VerticalScrollBarVisibility="Auto">
+                                                    <ItemsControl ItemsSource="{Binding ExceedPoints}">
+                                                        <ItemsControl.ItemTemplate>
+                                                            <DataTemplate>
+                                                                <StackPanel Orientation="Vertical" Margin="2,3">
+                                                                    <TextBlock Text="{Binding Title}" Foreground="{DynamicResource Danger}" FontSize="10.5" FontWeight="SemiBold"/>
+                                                                    <TextBlock Text="{Binding Detail}" Foreground="{DynamicResource TextTertiary}" FontSize="9.5"/>
+                                                                </StackPanel>
+                                                            </DataTemplate>
+                                                        </ItemsControl.ItemTemplate>
+                                                    </ItemsControl>
+                                                </ScrollViewer>
+                                            </Border>
+                                        </StackPanel>
+                                    </Border>
+
+                                    <!-- Excel 筛选导出卡片 -->
+                                    <Border Classes="card" Padding="12">
+                                        <StackPanel Orientation="Vertical" Spacing="8">
+                                            <TextBlock Text="Excel 导出" Foreground="{DynamicResource TextMuted}"
+                                                       FontSize="10.5" FontWeight="SemiBold"/>
+                                            <Grid ColumnDefinitions="*,8,Auto">
+                                                <ComboBox Grid.Column="0" Classes="param" ItemsSource="{Binding ExportModes}"
+                                                          SelectedItem="{Binding SelectedExportMode}"
+                                                          IsEnabled="{Binding CanViewData}"/>
+                                                <Button Grid.Column="2" Content="导出" FontSize="10.5" FontWeight="SemiBold" Padding="14,5"
+                                                        Background="{DynamicResource PrimaryBtnBg}" Foreground="White"
+                                                        BorderBrush="{DynamicResource PrimaryBtnBorder}" BorderThickness="1" CornerRadius="5"
+                                                        IsEnabled="{Binding CanViewData}"
+                                                        Command="{Binding ExportExcelCommand}"/>
+                                            </Grid>
+                                            <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding HasExportedFile}">
+                                                <TextBlock Text="{Binding ExportStatusText}" Foreground="{DynamicResource TextTertiary}"
+                                                           FontSize="10" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                                <Button Grid.Column="1" Content="打开" FontSize="10" Padding="10,3" Margin="6,0,0,0"
+                                                        Background="{DynamicResource BorderMain}" Foreground="{DynamicResource TextSecondary}"
+                                                        BorderBrush="{DynamicResource ControlBorderStrong}" BorderThickness="1" CornerRadius="4"
+                                                        Command="{Binding OpenLastExportedExcelCommand}"/>
+                                            </Grid>
+                                        </StackPanel>
+                                    </Border>
+
+                                    <!-- 数据文件列表 -->
+                                    <Border Classes="card" Padding="12">
+                                        <StackPanel Orientation="Vertical" Spacing="8">
+
+                                            <Grid ColumnDefinitions="*,Auto,Auto">
+                                                <TextBlock Text="D:\MyData" Foreground="{DynamicResource TextMuted}"
+                                                           FontSize="10.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                                <Button Grid.Column="1" Content="Excel 打开" FontSize="10" Padding="8,4" Margin="0,0,6,0"
+                                                        Background="{DynamicResource BorderMain}" Foreground="{DynamicResource TextSecondary}"
+                                                        BorderBrush="{DynamicResource ControlBorderStrong}" BorderThickness="1" CornerRadius="5"
+                                                        IsEnabled="{Binding CanViewData}"
+                                                        Command="{Binding ViewDataCommand}"/>
+                                                <Button Grid.Column="2" Content="刷新" FontSize="10" Padding="10,4"
+                                                        Background="{DynamicResource BorderMain}" Foreground="{DynamicResource TextSecondary}"
+                                                        BorderBrush="{DynamicResource ControlBorderStrong}" BorderThickness="1" CornerRadius="5"
+                                                        Command="{Binding RefreshCsvRecordsCommand}"/>
+                                            </Grid>
+
+                                            <Border Height="1" Background="{DynamicResource BorderMain}"/>
+
+                                            <TextBlock Text="暂无数据文件" Foreground="{DynamicResource TextFaint}" FontSize="10.5"
+                                                       IsVisible="{Binding !HasCsvRecords}"/>
+
+                                            <ListBox ItemsSource="{Binding CsvRecords}" SelectedItem="{Binding SelectedCsvRecord}"
+                                                     Background="Transparent" BorderThickness="0" Padding="0" MaxHeight="260">
+                                                <ListBox.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <Border Classes="csvrow" DoubleTapped="OnCsvRowDoubleTapped"
+                                                                ToolTip.Tip="双击回放该数据文件">
+                                                            <Grid ColumnDefinitions="*,Auto">
+                                                                <StackPanel Orientation="Vertical" Spacing="2" VerticalAlignment="Center">
+                                                                    <TextBlock Text="{Binding FileName}" FontSize="11.5" FontWeight="SemiBold"
+                                                                               Foreground="{DynamicResource TextSecondary}" TextTrimming="CharacterEllipsis"/>
+                                                                    <TextBlock Text="{Binding Summary}" FontSize="9.5"
+                                                                               Foreground="{DynamicResource TextFaint}" TextTrimming="CharacterEllipsis"/>
+                                                                </StackPanel>
+                                                                <Button Grid.Column="1" Content="关闭" FontSize="10" FontWeight="SemiBold"
+                                                                        Padding="10,4" Margin="8,0,0,0" CornerRadius="5" VerticalAlignment="Center"
+                                                                        Background="{DynamicResource DangerBoxBg}" Foreground="{DynamicResource DangerBoxText}"
+                                                                        BorderBrush="{DynamicResource DangerBoxBorder}" BorderThickness="1"
+                                                                        IsVisible="{Binding IsReplayActive}"
+                                                                        Command="{Binding DataContext.CloseCsvReplayCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                        ToolTip.Tip="退出回放"/>
+                                                            </Grid>
+                                                        </Border>
+                                                    </DataTemplate>
+                                                </ListBox.ItemTemplate>
+                                            </ListBox>
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
+                            </ScrollViewer>
+
+                            <!-- 页 5：工具 -->
                             <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
                                           IsVisible="{Binding IsChecked, ElementName=NavTools}">
                                 <StackPanel Orientation="Vertical" Spacing="12" Margin="14,14,14,18">
@@ -876,17 +1244,14 @@
                                         </StackPanel>
                                     </StackPanel>
 
-                                    <!-- 单应用模式 -->
-                                    <Border Classes="card" Padding="12">
-                                        <StackPanel Orientation="Vertical" Spacing="8">
-                                            <TextBlock Text="单应用模式" Classes="label"/>
-                                            <ToggleButton Theme="{StaticResource UiSwitch}"
+                                    <!-- 单应用模式（仅管理员） -->
+                                    <Border Classes="card" Padding="12" IsEnabled="{Binding CanToggleKiosk}">
+                                        <Grid ColumnDefinitions="*,Auto" VerticalAlignment="Center">
+                                            <TextBlock Text="单应用模式" Classes="label" VerticalAlignment="Center"/>
+                                            <ToggleButton Grid.Column="1" Theme="{StaticResource UiSwitch}"
                                                           IsChecked="{Binding IsKioskMode, Mode=TwoWay}"
-                                                          HorizontalAlignment="Left"
-                                                          ToolTip.Tip="开启后全屏置顶占据主屏，屏蔽 Win / Alt+Tab / Alt+Esc / Alt+F4 等系统按键"/>
-                                            <TextBlock Text="开启后程序占满工控机主屏并禁止切出；退出组合：Ctrl+Alt+Shift+Q"
-                                                       Foreground="{DynamicResource TextFaint}" FontSize="10" TextWrapping="Wrap"/>
-                                        </StackPanel>
+                                                          ToolTip.Tip="开启后全屏置顶占据主屏，屏蔽系统切换按键；退出组合：Ctrl+Alt+Shift+Q"/>
+                                        </Grid>
                                     </Border>
 
                                     <!-- 唤起 -->
@@ -894,15 +1259,18 @@
                                         <StackPanel Orientation="Vertical" Spacing="8">
                                             <TextBlock Text="唤起目标路径" Classes="label"/>
                                             <TextBox Classes="param" Text="{Binding WakePath, Mode=TwoWay}"
+                                                     IsEnabled="{Binding CanEditCommunication}"
                                                      PlaceholderText="例如 C:\ 或 D:\Tools\test.exe"/>
 
                                             <Button Content="打开" HorizontalAlignment="Left" Padding="24,5"
                                                     Background="{DynamicResource PrimaryBtnBg}" Foreground="White"
                                                     BorderBrush="{DynamicResource PrimaryBtnBorder}" BorderThickness="1"
                                                     CornerRadius="5" FontSize="11.5" FontWeight="SemiBold"
+                                                    IsEnabled="{Binding CanLaunchExternal}"
                                                     Command="{Binding LaunchWakeTargetCommand}"/>
 
-                                            <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,2,0,0">
+                                            <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,2,0,0"
+                                                        IsEnabled="{Binding CanEditCommunication}">
                                                 <ToggleButton Theme="{StaticResource UiSwitch}"
                                                               IsChecked="{Binding WakeOnStartup, Mode=TwoWay}"/>
                                                 <TextBlock Text="随本程序启动时打开"
@@ -921,7 +1289,7 @@
                                             <Path Data="M10,4H4C2.9,4 2,4.9 2,6V18C2,19.1 2.9,20 4,20H20C21.1,20 22,19.1 22,18V8C22,6.9 21.1,6 20,6H12L10,4Z"
                                                   Fill="{DynamicResource FolderIcon}" Width="18" Height="18" Stretch="Uniform" VerticalAlignment="Center"/>
                                             <StackPanel Grid.Column="1" Orientation="Vertical" Spacing="2" Margin="9,0,8,0" VerticalAlignment="Center">
-                                                <TextBlock Text="数据存储 · 自动保存" Foreground="{DynamicResource TextMuted}" FontSize="10.5"/>
+                                                <TextBlock Text="数据目录" Foreground="{DynamicResource TextMuted}" FontSize="10.5"/>
                                                 <TextBlock Text="D:\MyData" Foreground="{DynamicResource TextFaint}" FontSize="9.5"/>
                                             </StackPanel>
                                             <Button Grid.Column="2" Content="打开" Padding="10,4" FontSize="10"
@@ -959,10 +1327,18 @@
             <!-- 右侧：顶部通信胶囊 + 下方波形图 -->
             <Grid Grid.Column="1" RowDefinitions="Auto,*">
 
-                <!-- 右上：通信状态胶囊（品牌区已移除，仅保留胶囊） -->
+                <!-- 右上：未登录提示 + 通信与 PLC 状态胶囊 -->
                 <Border Grid.Row="0" Height="44" Background="{DynamicResource ToolbarBg}"
                         BorderBrush="{DynamicResource ToolbarBorder}" BorderThickness="0,0,0,1" Padding="16,0">
                     <StackPanel Orientation="Horizontal" Spacing="9" VerticalAlignment="Center" HorizontalAlignment="Right">
+                        <Button Content="未登录 · 点击登录" FontSize="11" FontWeight="SemiBold" Padding="11,4"
+                                Background="{DynamicResource DangerBoxBg}" Foreground="{DynamicResource DangerBoxText}"
+                                BorderBrush="{DynamicResource DangerBoxBorder}" BorderThickness="1" CornerRadius="13"
+                                IsVisible="{Binding !IsLoggedIn}" Command="{Binding OpenLoginPageCommand}"
+                                ToolTip.Tip="当前为只读模式，点击前往登录操作员或管理员账号"/>
+                        <Border Width="1" Height="16" Background="{DynamicResource BorderMain}" Margin="3,0" VerticalAlignment="Center"
+                                IsVisible="{Binding !IsLoggedIn}"/>
+
                         <TextBlock Text="通信" Foreground="{DynamicResource TextFaint}" FontSize="11" VerticalAlignment="Center"/>
                         <Border Background="{DynamicResource PillBg}" BorderBrush="{Binding ConnectionBadgeColor}" BorderThickness="1"
                                 CornerRadius="13" Padding="11,5" VerticalAlignment="Center">

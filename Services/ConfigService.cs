@@ -113,8 +113,11 @@ namespace LineChart.Services
         // 界面主题偏好（"Dark" 深色 / "Light" 浅色），下次启动时自动还原
         public string Theme { get; set; } = "Dark";
 
-        // 单应用模式（Kiosk）开关：开启后全屏置顶占据主屏并屏蔽系统切换按键
+        // 单应用模式（Kiosk）：当前运行态开关
         public bool SingleAppMode { get; set; } = false;
+
+        // 是否在软件每次启动时自动进入封屏锁定状态
+        public bool KioskOnStartup { get; set; } = false;
 
         // 工具菜单「唤起」的目标路径：可以是文件夹、exe/文档，或 http(s) 网址
         public string WakePath { get; set; } = "";

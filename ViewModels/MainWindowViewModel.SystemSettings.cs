@@ -23,6 +23,10 @@ namespace LineChart.ViewModels
         [ObservableProperty]
         private bool _isKioskMode = false;
 
+        // 启动即封屏：每次软件启动时自动开启单应用封屏
+        [ObservableProperty]
+        private bool _kioskOnStartup = false;
+
         // 工具「唤起」的目标路径：文件夹 / exe / 文档 / http(s) 网址均可
         [ObservableProperty]
         private string _wakePath = "";

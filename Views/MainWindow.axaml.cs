@@ -26,8 +26,10 @@ namespace LineChart.Views
         // 进入单应用模式前的窗口状态，退出时用于还原
         private WindowState _windowStateBeforeKiosk = WindowState.Normal;
 
-        // 清空确认框是否正在显示：防止重复弹窗
+        // 清空确认框 / 退出确认框防重入标记
         private bool _clearDialogOpen = false;
+        private bool _closeDialogOpen = false;
+        private bool _confirmedClose = false;
 
         /// <summary>
         /// 主窗口构造函数：初始化界面与组件
@@ -65,10 +67,18 @@ namespace LineChart.Views
             WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
 
         /// <summary>
-        /// 主窗口关闭：记录一条退出日志，便于日志文件还原软件使用时段
+        /// 主窗口关闭：封屏态直接拦截；未封屏态弹出二次确认框防误触关闭
         /// </summary>
         protected override void OnClosing(WindowClosingEventArgs e)
         {
+            // 系统关机或应用级强制关闭不弹模态框阻塞
+            if (e.CloseReason is WindowCloseReason.OSShutdown or WindowCloseReason.ApplicationShutdown)
+            {
+                LogService.Info($"主窗口关闭（{e.CloseReason}），程序准备退出");
+                base.OnClosing(e);
+                return;
+            }
+
             // 单应用模式下禁止常规关窗，避免现场误触退出
             if (DataContext is MainWindowViewModel vmKiosk && vmKiosk.IsKioskMode)
             {
@@ -77,8 +87,49 @@ namespace LineChart.Views
                 return;
             }
 
+            // 未封屏状态：需二次确认后才允许退出
+            if (!_confirmedClose)
+            {
+                e.Cancel = true;
+                Avalonia.Threading.Dispatcher.UIThread.Post(ConfirmAndCloseAsync);
+                return;
+            }
+
             LogService.Info("主窗口关闭，程序准备退出");
             base.OnClosing(e);
+        }
+
+        private async void ConfirmAndCloseAsync()
+        {
+            if (_closeDialogOpen) return;
+            _closeDialogOpen = true;
+
+            try
+            {
+                var dialog = new ConfirmDialog(
+                    "退出程序",
+                    "确定要关闭监测软件吗？正在进行的采集与通讯将随之停止。",
+                    "确定退出",
+                    "取消");
+
+                bool confirmed = await dialog.ShowDialog<bool>(this);
+                if (!confirmed)
+                {
+                    LogService.Info("退出程序：用户取消了关闭操作");
+                    return;
+                }
+
+                _confirmedClose = true;
+                Close();
+            }
+            catch (Exception ex)
+            {
+                LogService.Error($"退出确认流程异常: {ex.Message}");
+            }
+            finally
+            {
+                _closeDialogOpen = false;
+            }
         }
 
         /// <summary>
@@ -207,8 +258,12 @@ namespace LineChart.Views
                     });
                 };
 
-                // 上次关闭前开着单应用模式，则启动后自动恢复锁定
-                if (kioskVm.IsKioskMode)
+                // 勾选“启动即封屏”或上次关闭前处于单应用模式，则启动后自动进入封屏锁定
+                if (kioskVm.KioskOnStartup && !kioskVm.IsKioskMode)
+                {
+                    kioskVm.IsKioskMode = true;
+                }
+                else if (kioskVm.IsKioskMode)
                 {
                     ApplyKioskMode(true);
                 }

@@ -198,8 +198,9 @@ namespace LineChart.ViewModels
                 // 还原上次选择的界面主题
                 if (cfg.Theme is "Dark" or "Light") ThemeName = cfg.Theme;
 
-                // 还原单应用模式开关（窗口打开后由 MainWindow 负责真正启用）
+                // 还原单应用模式与“启动即封屏”开关（窗口打开后由 MainWindow 负责真正启用）
                 IsKioskMode = cfg.SingleAppMode;
+                KioskOnStartup = cfg.KioskOnStartup;
 
                 // 还原上次填写的唤起路径与“随程序启动打开”开关
                 if (!string.IsNullOrWhiteSpace(cfg.WakePath)) WakePath = cfg.WakePath;
@@ -242,7 +243,7 @@ namespace LineChart.ViewModels
                 or nameof(PlcInteractionCount)
                 or nameof(VisionSendTemplate) or nameof(VisionLineEnding) or nameof(AutoSendLimitsOnChange)
                 or nameof(PlcSlaveId) or nameof(PlcPollIntervalMs) or nameof(PlcAddressMode)
-                or nameof(ThemeName) or nameof(IsKioskMode) or nameof(WakePath)
+                or nameof(ThemeName) or nameof(IsKioskMode) or nameof(KioskOnStartup) or nameof(WakePath)
                 or nameof(WakeOnStartup))
             {
                 SaveCurrentConfig();
@@ -303,6 +304,7 @@ namespace LineChart.ViewModels
                 PlcAddressMode = this.PlcAddressMode,
                 Theme = this.ThemeName,
                 SingleAppMode = this.IsKioskMode,
+                KioskOnStartup = this.KioskOnStartup,
                 WakePath = this.WakePath,
                 WakeOnStartup = this.WakeOnStartup
             };

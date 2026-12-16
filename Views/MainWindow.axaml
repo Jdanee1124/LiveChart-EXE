@@ -1420,11 +1420,19 @@
 
                                     <!-- 单应用模式（仅管理员） -->
                                     <Border Classes="card" Padding="12" IsEnabled="{Binding CanToggleKiosk}">
-                                        <Grid ColumnDefinitions="*,Auto" VerticalAlignment="Center">
-                                            <TextBlock Text="单应用模式" Classes="label" VerticalAlignment="Center"/>
-                                            <ToggleButton Grid.Column="1" Theme="{StaticResource UiSwitch}"
-                                                          IsChecked="{Binding IsKioskMode, Mode=TwoWay}"
-                                                          ToolTip.Tip="开启后全屏置顶占据主屏，屏蔽系统切换按键；退出组合：Ctrl+Alt+Shift+Q"/>
+                                        <Grid ColumnDefinitions="*,12,*" VerticalAlignment="Center">
+                                            <Grid Grid.Column="0" ColumnDefinitions="*,Auto" VerticalAlignment="Center">
+                                                <TextBlock Text="单应用模式" Classes="label" VerticalAlignment="Center"/>
+                                                <ToggleButton Grid.Column="1" Theme="{StaticResource UiSwitch}"
+                                                              IsChecked="{Binding IsKioskMode, Mode=TwoWay}"
+                                                              ToolTip.Tip="开启后全屏置顶占据主屏，屏蔽系统切换按键；退出组合：Ctrl+Alt+Shift+Q"/>
+                                            </Grid>
+                                            <Grid Grid.Column="2" ColumnDefinitions="*,Auto" VerticalAlignment="Center">
+                                                <TextBlock Text="启动即封屏" Classes="label" VerticalAlignment="Center"/>
+                                                <ToggleButton Grid.Column="1" Theme="{StaticResource UiSwitch}"
+                                                              IsChecked="{Binding KioskOnStartup, Mode=TwoWay}"
+                                                              ToolTip.Tip="每次启动程序时自动进入单应用封屏模式"/>
+                                            </Grid>
                                         </Grid>
                                     </Border>
 

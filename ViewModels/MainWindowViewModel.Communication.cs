@@ -75,6 +75,12 @@ namespace LineChart.ViewModels
         [ObservableProperty]
         private string _selectedPlcConnectionType = "串口";
 
+        // PLC 主从角色（主站：主动读写 PLC；从站：监听并响应外部 PLC 主站）
+        public List<string> PlcRoles { get; } = new() { "主站", "从站" };
+
+        [ObservableProperty]
+        private string _selectedPlcRole = "主站";
+
         // PLC 通讯使用的串口号
         [ObservableProperty]
         private string _plcSerialPort = "COM1";
@@ -83,9 +89,13 @@ namespace LineChart.ViewModels
         [ObservableProperty]
         private int _plcBaudRate = 9600;
 
-        // PLC 设备 IP 地址
+        // PLC 设备 IP 地址 / 从站监听 IP
         [ObservableProperty]
         private string _plcIp = "127.0.0.1";
+
+        // PLC 网络端口号（Modbus TCP/UDP 默认 502，现已开放配置）
+        [ObservableProperty]
+        private int _plcPort = 502;
 
         // PLC 反馈超时时间（毫秒）
         [ObservableProperty]
@@ -129,8 +139,14 @@ namespace LineChart.ViewModels
                 };
                 var point = new PlcInteractionPoint(i + 1, address, dir, purpose);
                 point.PropertyChanged += OnPlcPointChanged;
+                point.FieldsChanged += SaveIfReady;
                 PlcInteractionPoints.Add(point);
             }
+        }
+
+        private void SaveIfReady()
+        {
+            if (!_isInitializing) SaveCurrentConfig();
         }
 
         /// <summary>
@@ -144,9 +160,6 @@ namespace LineChart.ViewModels
         // ========== PLC 连接状态与启停（由 NModbus 独占管理底层链路） ==========
 
         private PlcModbusService? _plcModbus;
-
-        // Modbus TCP/UDP 标准端口（PLC IP 未配置端口，固定用 502）
-        private const int PlcModbusTcpPort = 502;
 
         // PLC 是否已连接
         [ObservableProperty]
@@ -204,6 +217,13 @@ namespace LineChart.ViewModels
             RaisePlcUiChanged();
         }
 
+        partial void OnSelectedPlcRoleChanged(string value)
+        {
+            StopPlcConnection();
+            _plcLastAttemptFailed = false;
+            RaisePlcUiChanged();
+        }
+
         /// <summary>
         /// 刷新 PLC 页的显隐/置灰联动与状态灯
         /// </summary>
@@ -233,7 +253,7 @@ namespace LineChart.ViewModels
 
             if (IsPlcConnected)
             {
-                PlcStatusText = "[已连接]";
+                PlcStatusText = SelectedPlcRole == "从站" ? "[监听中]" : "[已连接]";
                 PlcStatusColor = "#4CAF50";
                 PlcConnectButtonText = "断开";
             }
@@ -289,9 +309,12 @@ namespace LineChart.ViewModels
             }
 
             int session = ++_plcSessionId;
+            int safePort = PlcPort is >= 1 and <= 65535 ? PlcPort : 502;
+            byte slaveId = (byte)Math.Clamp(PlcSlaveId, 1, 247);
+
             StatusMessage = IsPlcSerialMode
-                ? $"正在打开 PLC 串口 [{PlcSerialPort}, {PlcBaudRate} bps]..."
-                : $"正在连接 PLC [{PlcIp}:{PlcModbusTcpPort}]...";
+                ? $"正在打开 PLC {SelectedPlcRole}串口 [{PlcSerialPort}, {PlcBaudRate} bps]..."
+                : $"正在启动 PLC {SelectedPlcRole} [{PlcIp}:{safePort}]...";
 
             _plcModbus = new PlcModbusService();
             _plcModbus.ConnectionLost += connected =>
@@ -303,13 +326,16 @@ namespace LineChart.ViewModels
                     UpdatePlcStatus();
                 });
             };
+            _plcModbus.SlaveHoldingRegistersWritten += OnSlaveHoldingRegistersWritten;
 
             var (ok, message) = await _plcModbus.ConnectAsync(
+                SelectedPlcRole,
                 SelectedPlcConnectionType,
                 PlcSerialPort,
                 PlcBaudRate,
                 PlcIp,
-                PlcModbusTcpPort,
+                safePort,
+                slaveId,
                 PlcTimeout);
 
             if (session != _plcSessionId)
@@ -842,7 +868,10 @@ namespace LineChart.ViewModels
         {
             Avalonia.Threading.Dispatcher.UIThread.Post(() =>
             {
-                LastVisionReceivedText = $"{DateTime.Now:HH:mm:ss}  {data}";
+                LastVisionReceivedText = PrependRecentLines(
+                    LastVisionReceivedText,
+                    $"{DateTime.Now:HH:mm:ss}  {data}",
+                    "尚未收到数据");
                 OnDataReceived?.Invoke(data);
             });
         }
@@ -859,57 +888,145 @@ namespace LineChart.ViewModels
     }
 
     /// <summary>
-    /// PLC 交互明细行：行号随交互数量自动生成，同时承载「通讯内容」页的读写方向、用途与数据类型配置
+    /// PLC 交互明细行：每组包含“读/写开关 + 执行按钮 + 可扩展数据项表（序号|内容|类型|长度|倍率|偏移）”
     /// </summary>
     public partial class PlcInteractionPoint : ObservableObject
     {
-        public static List<string> AvailableDirections { get; } = new() { "写入", "读取" };
-        public static List<string> AvailablePurposes { get; } = new() { "写上限", "写下限", "读节距", "读NG/OK", "自定义" };
-        public static List<string> AvailableDataTypes { get; } = new() { "16位整数(×1000)", "16位整数(×1)", "32位Float" };
+        public static List<string> AvailablePurposes { get; } = new() { "null", "写上限", "写下限", "写标准值", "读节距", "读NG/OK", "User:" };
+        public static List<string> AvailableValueTypes { get; } = new() { "浮点型", "整型" };
+        public static List<string> AvailableByteLengths { get; } = new() { "2字符", "4字符" };
 
-        // 行序号（从 1 开始）
         public int Index { get; }
-
-        // 行标题（界面展示为“交互 1 / 交互 2 ...”）
         public string Title => $"交互 {Index}";
 
-        // 该交互块的数据起始地址（PLC 寄存器起始地址）
         [ObservableProperty]
         private int _dataStartAddress;
 
-        // 读写方向（写入 / 读取）
         [ObservableProperty]
         private string _direction;
 
-        // 业务用途（写上限 / 写下限 / 读节距 / 读NG/OK / 自定义）
+        // 决定下方子表行数的数量（1~16）
         [ObservableProperty]
-        private string _purpose;
+        private int _itemCount = 1;
 
-        // 寄存器编码格式
-        [ObservableProperty]
-        private string _dataType = "16位整数(×1000)";
+        public ObservableCollection<PlcInteractionFieldItem> Fields { get; } = new();
 
-        // 手动写入测试值（当用途为自定义或手动测试时使用）
         [ObservableProperty]
         private string _writeTestValue = "0";
 
-        // 最近一次读写回显结果
         [ObservableProperty]
         private string _lastResultText = "待执行";
 
-        public bool IsWriteDirection => Direction == "写入";
+        public event Action? FieldsChanged;
+
+        public bool IsWriteDirection
+        {
+            get => Direction == "写入";
+            set
+            {
+                if (value && Direction != "写入") Direction = "写入";
+            }
+        }
+
+        public bool IsReadDirection
+        {
+            get => Direction != "写入";
+            set
+            {
+                if (value && Direction != "读取") Direction = "读取";
+            }
+        }
 
         partial void OnDirectionChanged(string value)
         {
             OnPropertyChanged(nameof(IsWriteDirection));
+            OnPropertyChanged(nameof(IsReadDirection));
         }
 
-        public PlcInteractionPoint(int index, int dataStartAddress, string direction = "写入", string purpose = "写上限")
+        partial void OnItemCountChanged(int value)
+        {
+            RebuildFields();
+            FieldsChanged?.Invoke();
+        }
+
+        public void RebuildFields(string? firstContentDefault = null)
+        {
+            int target = Math.Clamp(ItemCount, 1, 16);
+            if (target != ItemCount)
+            {
+                ItemCount = target;
+                return;
+            }
+
+            while (Fields.Count > target)
+            {
+                var removed = Fields[^1];
+                removed.PropertyChanged -= OnFieldItemChanged;
+                Fields.RemoveAt(Fields.Count - 1);
+            }
+
+            while (Fields.Count < target)
+            {
+                int idx = Fields.Count + 1;
+                string content = idx == 1 && !string.IsNullOrEmpty(firstContentDefault) ? firstContentDefault : "null";
+                var item = new PlcInteractionFieldItem(idx, content);
+                item.PropertyChanged += OnFieldItemChanged;
+                Fields.Add(item);
+            }
+        }
+
+        private void OnFieldItemChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+        {
+            FieldsChanged?.Invoke();
+        }
+
+        public PlcInteractionPoint(int index, int dataStartAddress, string direction = "写入", string defaultContent = "写上限")
         {
             Index = index;
             _dataStartAddress = dataStartAddress;
             _direction = direction;
-            _purpose = purpose;
+            RebuildFields(defaultContent);
+        }
+    }
+
+    /// <summary>
+    /// 交互块内的单行输出/读取字段（序号 | 内容 | 类型 | 长度 | 倍率 | 偏移）
+    /// </summary>
+    public partial class PlcInteractionFieldItem : ObservableObject
+    {
+        public int Index { get; }
+
+        [ObservableProperty]
+        private string _content;
+
+        [ObservableProperty]
+        private string _customValue = "0";
+
+        [ObservableProperty]
+        private string _valueType = "浮点型";
+
+        [ObservableProperty]
+        private string _byteLength = "4字符";
+
+        [ObservableProperty]
+        private string _scale = "1";
+
+        [ObservableProperty]
+        private string _offset = "0";
+
+        public bool IsCustomContent => Content == "User:";
+
+        partial void OnContentChanged(string value)
+        {
+            OnPropertyChanged(nameof(IsCustomContent));
+        }
+
+        public int RegisterCount => ByteLength == "4字符" ? 2 : 1;
+
+        public PlcInteractionFieldItem(int index, string content = "null")
+        {
+            Index = index;
+            _content = content;
         }
     }
 }

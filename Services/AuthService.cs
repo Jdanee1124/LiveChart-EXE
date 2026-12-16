@@ -96,6 +96,9 @@ namespace LineChart.Services
         private static Dictionary<string, StoredUser> _users = new(StringComparer.OrdinalIgnoreCase);
         private static bool _initialized;
 
+        // 调试期临时开关：设为 false 时暂不拦截任何操作，后续上线改为 true 即恢复二级权限控制
+        public static bool IsPermissionEnforcementEnabled { get; set; } = false;
+
         private static int _failedAttempts;
         private static DateTime _lockoutUntilUtc = DateTime.MinValue;
 
@@ -513,10 +516,12 @@ namespace LineChart.Services
         }
 
         /// <summary>
-        /// 分级权限检查：未登录为只读观察，Worker 与 Admin 按权限矩阵放行
+        /// 分级权限检查：调试期关闭拦截时全放行；启用后按 None / Worker / Admin 矩阵放行
         /// </summary>
         public static bool Can(Permission permission)
         {
+            if (!IsPermissionEnforcementEnabled) return true;
+
             return CurrentRole switch
             {
                 UserRole.Admin => true,

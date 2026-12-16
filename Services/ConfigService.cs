@@ -69,8 +69,14 @@ namespace LineChart.Services
         // PLC 通讯使用的波特率
         public int PlcBaudRate { get; set; } = 9600;
 
-        // PLC 设备 IP 地址
+        // PLC 主从角色（"主站" / "从站"）
+        public string PlcRole { get; set; } = "主站";
+
+        // PLC 设备 IP / 本地监听 IP
         public string PlcIp { get; set; } = "127.0.0.1";
+
+        // PLC 网络端口号（Modbus TCP/UDP 默认 502）
+        public int PlcPort { get; set; } = 502;
 
         // PLC 反馈超时时间（毫秒）
         public int PlcTimeout { get; set; } = 3000;
@@ -118,14 +124,24 @@ namespace LineChart.Services
     }
 
     /// <summary>
-    /// 单条 PLC 交互块配置持久化模型
+    /// 单条 PLC 交互块配置持久化模型（支持按“输出项数量”动态配置 N 行子字段）
     /// </summary>
     public class PlcInteractionConfigItem
     {
         public string Direction { get; set; } = "写入";
-        public string Purpose { get; set; } = "写上限";
-        public string DataType { get; set; } = "16位整数(×1000)";
+        public int ItemCount { get; set; } = 1;
         public string WriteTestValue { get; set; } = "0";
+        public List<PlcFieldConfigItem> Fields { get; set; } = new();
+    }
+
+    public class PlcFieldConfigItem
+    {
+        public string Content { get; set; } = "null";
+        public string CustomValue { get; set; } = "0";
+        public string ValueType { get; set; } = "浮点型";
+        public string ByteLength { get; set; } = "4字符";
+        public string Scale { get; set; } = "1";
+        public string Offset { get; set; } = "0";
     }
 
     /// <summary>

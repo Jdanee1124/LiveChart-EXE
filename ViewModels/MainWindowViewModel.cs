@@ -130,9 +130,14 @@ namespace LineChart.ViewModels
                 {
                     SelectedPlcConnectionType = cfg.PlcConnectionMode;
                 }
+                if (!string.IsNullOrWhiteSpace(cfg.PlcRole) && PlcRoles.Contains(cfg.PlcRole))
+                {
+                    SelectedPlcRole = cfg.PlcRole;
+                }
                 if (!string.IsNullOrWhiteSpace(cfg.PlcSerialPort)) PlcSerialPort = cfg.PlcSerialPort;
                 if (cfg.PlcBaudRate > 0) PlcBaudRate = cfg.PlcBaudRate;
                 if (!string.IsNullOrWhiteSpace(cfg.PlcIp)) PlcIp = cfg.PlcIp;
+                if (cfg.PlcPort is >= 1 and <= 65535) PlcPort = cfg.PlcPort;
                 if (cfg.PlcTimeout > 0) PlcTimeout = cfg.PlcTimeout;
 
                 // 还原对象数量（1~4）
@@ -158,9 +163,27 @@ namespace LineChart.ViewModels
                         var item = cfg.PlcInteractionConfigs[i];
                         var pt = PlcInteractionPoints[i];
                         if (!string.IsNullOrWhiteSpace(item.Direction)) pt.Direction = item.Direction;
-                        if (!string.IsNullOrWhiteSpace(item.Purpose)) pt.Purpose = item.Purpose;
-                        if (!string.IsNullOrWhiteSpace(item.DataType)) pt.DataType = item.DataType;
+                        if (item.ItemCount is >= 1 and <= 16) pt.ItemCount = item.ItemCount;
                         if (!string.IsNullOrWhiteSpace(item.WriteTestValue)) pt.WriteTestValue = item.WriteTestValue;
+
+                        if (item.Fields is { Count: > 0 })
+                        {
+                            int fCount = Math.Min(item.Fields.Count, pt.Fields.Count);
+                            for (int j = 0; j < fCount; j++)
+                            {
+                                var src = item.Fields[j];
+                                var dst = pt.Fields[j];
+                                if (!string.IsNullOrWhiteSpace(src.Content))
+                                {
+                                    dst.Content = src.Content is "自定义" or "User|" ? "User:" : src.Content;
+                                }
+                                if (!string.IsNullOrWhiteSpace(src.CustomValue)) dst.CustomValue = src.CustomValue;
+                                if (!string.IsNullOrWhiteSpace(src.ValueType)) dst.ValueType = src.ValueType;
+                                if (!string.IsNullOrWhiteSpace(src.ByteLength)) dst.ByteLength = src.ByteLength;
+                                if (!string.IsNullOrWhiteSpace(src.Scale)) dst.Scale = src.Scale;
+                                if (!string.IsNullOrWhiteSpace(src.Offset)) dst.Offset = src.Offset;
+                            }
+                        }
                     }
                 }
 
@@ -214,8 +237,8 @@ namespace LineChart.ViewModels
                 or nameof(ClientTargetIp) or nameof(ClientTargetPort)
                 or nameof(SelectedSerialPort) or nameof(SelectedBaudRate)
                 or nameof(CommObjectCount)
-                or nameof(SelectedPlcType) or nameof(SelectedPlcConnectionType)
-                or nameof(PlcSerialPort) or nameof(PlcBaudRate) or nameof(PlcIp) or nameof(PlcTimeout)
+                or nameof(SelectedPlcType) or nameof(SelectedPlcConnectionType) or nameof(SelectedPlcRole)
+                or nameof(PlcSerialPort) or nameof(PlcBaudRate) or nameof(PlcIp) or nameof(PlcPort) or nameof(PlcTimeout)
                 or nameof(PlcInteractionCount)
                 or nameof(VisionSendTemplate) or nameof(VisionLineEnding) or nameof(AutoSendLimitsOnChange)
                 or nameof(PlcSlaveId) or nameof(PlcPollIntervalMs) or nameof(PlcAddressMode)
@@ -249,18 +272,28 @@ namespace LineChart.ViewModels
                 CommObjectCount = this.CommObjectCount,
                 PlcType = this.SelectedPlcType,
                 PlcConnectionMode = this.SelectedPlcConnectionType,
+                PlcRole = this.SelectedPlcRole,
                 PlcSerialPort = this.PlcSerialPort,
                 PlcBaudRate = this.PlcBaudRate,
                 PlcIp = this.PlcIp,
+                PlcPort = this.PlcPort,
                 PlcTimeout = this.PlcTimeout,
                 PlcInteractionCount = this.PlcInteractionCount,
                 PlcDataStartAddresses = PlcInteractionPoints.Select(p => p.DataStartAddress).ToList(),
                 PlcInteractionConfigs = PlcInteractionPoints.Select(p => new PlcInteractionConfigItem
                 {
                     Direction = p.Direction,
-                    Purpose = p.Purpose,
-                    DataType = p.DataType,
-                    WriteTestValue = p.WriteTestValue
+                    ItemCount = p.ItemCount,
+                    WriteTestValue = p.WriteTestValue,
+                    Fields = p.Fields.Select(f => new PlcFieldConfigItem
+                    {
+                        Content = f.Content,
+                        CustomValue = f.CustomValue,
+                        ValueType = f.ValueType,
+                        ByteLength = f.ByteLength,
+                        Scale = f.Scale,
+                        Offset = f.Offset
+                    }).ToList()
                 }).ToList(),
                 VisionSendTemplate = this.VisionSendTemplate,
                 VisionLineEnding = this.VisionLineEnding,
@@ -288,6 +321,8 @@ namespace LineChart.ViewModels
             OnPropertyChanged(nameof(LowerLimit));
             OnPropertyChanged(nameof(ServerPort));
             OnPropertyChanged(nameof(ClientTargetPort));
+            OnPropertyChanged(nameof(PlcPort));
+            OnPropertyChanged(nameof(PlcTimeout));
         }
 
         /// <summary>

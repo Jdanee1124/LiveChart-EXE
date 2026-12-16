@@ -9,9 +9,10 @@
         Title="上海科秒工业控制系统有限公司"
         Width="1080" Height="640"
         MinWidth="640" MinHeight="420"
+        CanResize="True"
         WindowStartupLocation="CenterScreen"
         ExtendClientAreaToDecorationsHint="True"
-        WindowDecorations="None"
+        WindowDecorations="BorderOnly"
         ExtendClientAreaTitleBarHeightHint="-1"
         Background="{DynamicResource WindowBackgroundBrush}">
 
@@ -146,6 +147,74 @@
                 <Setter Property="Background" Value="{DynamicResource CloseHoverBg}"/>
             </Style>
         </ControlTheme>
+
+        <!-- 超紧凑表格单元格下拉框：右箭头仅占 12px，防止窄列中文被截断 -->
+        <ControlTheme x:Key="CompactCellCombo" TargetType="ComboBox">
+            <Setter Property="Height" Value="24"/>
+            <Setter Property="MinHeight" Value="24"/>
+            <Setter Property="MinWidth" Value="0"/>
+            <Setter Property="FontSize" Value="9.5"/>
+            <Setter Property="Padding" Value="4,1,1,1"/>
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Background" Value="{DynamicResource InputBg}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource InputBorder}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBody}"/>
+            <Setter Property="CornerRadius" Value="4"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Grid>
+                        <Border Name="Background"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="{TemplateBinding CornerRadius}"/>
+                        <Grid ColumnDefinitions="*,12">
+                            <ContentPresenter Name="ContentPresenter"
+                                              Content="{TemplateBinding SelectionBoxItem}"
+                                              ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
+                                              Margin="{TemplateBinding Padding}"
+                                              HorizontalAlignment="Left"
+                                              VerticalAlignment="Center"/>
+                            <Path Name="DropDownGlyph"
+                                  Grid.Column="1"
+                                  Data="M1,2 L4,5 L7,2"
+                                  Stroke="{DynamicResource TextTertiary}"
+                                  StrokeThickness="1.2"
+                                  StrokeLineCap="Round"
+                                  StrokeJoin="Round"
+                                  Width="7" Height="4"
+                                  HorizontalAlignment="Center"
+                                  VerticalAlignment="Center"
+                                  IsHitTestVisible="False"/>
+                        </Grid>
+                        <Popup Name="PART_Popup"
+                               IsOpen="{TemplateBinding IsDropDownOpen, Mode=TwoWay}"
+                               WindowManagerAddShadowHint="False"
+                               PlacementTarget="Background"
+                               MinWidth="96"
+                               MaxHeight="{TemplateBinding MaxDropDownHeight}"
+                               IsLightDismissEnabled="True">
+                            <Border Name="PopupBorder"
+                                    Background="{DynamicResource CardBg}"
+                                    BorderBrush="{DynamicResource InputBorder}"
+                                    BorderThickness="1"
+                                    CornerRadius="6"
+                                    Padding="2">
+                                <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                                    <ItemsPresenter Name="PART_ItemsPresenter"
+                                                    ItemsPanel="{TemplateBinding ItemsPanel}"/>
+                                </ScrollViewer>
+                            </Border>
+                        </Popup>
+                    </Grid>
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^:pointerover /template/ Border#Background">
+                <Setter Property="BorderBrush" Value="{DynamicResource ControlBorderStrong}"/>
+            </Style>
+        </ControlTheme>
     </Window.Resources>
 
     <Window.Styles>
@@ -229,6 +298,49 @@
             <Setter Property="Background" Value="{DynamicResource InputBg}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource InputBorder}"/>
             <Setter Property="Foreground" Value="{DynamicResource TextBody}"/>
+        </Style>
+        <Style Selector="ComboBox.compact">
+            <Setter Property="Height" Value="28"/>
+            <Setter Property="MinHeight" Value="28"/>
+            <Setter Property="MinWidth" Value="0"/>
+            <Setter Property="FontSize" Value="10"/>
+            <Setter Property="Padding" Value="5,2"/>
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="Background" Value="{DynamicResource InputBg}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource InputBorder}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBody}"/>
+        </Style>
+        <Style Selector="TextBox.cell">
+            <Setter Property="Height" Value="24"/>
+            <Setter Property="MinHeight" Value="24"/>
+            <Setter Property="MinWidth" Value="0"/>
+            <Setter Property="FontSize" Value="9.5"/>
+            <Setter Property="Padding" Value="2,1"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Background" Value="{DynamicResource InputBg}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource InputBorder}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBody}"/>
+            <Setter Property="CornerRadius" Value="4"/>
+        </Style>
+        <Style Selector="TextBox.inlinecell">
+            <Setter Property="Height" Value="20"/>
+            <Setter Property="MinHeight" Value="20"/>
+            <Setter Property="MinWidth" Value="0"/>
+            <Setter Property="FontSize" Value="9.5"/>
+            <Setter Property="Padding" Value="2,0"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Foreground" Value="{DynamicResource Accent}"/>
+        </Style>
+        <Style Selector="TextBox.inlinecell:pointerover /template/ Border#PART_BorderElement">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+        </Style>
+        <Style Selector="TextBox.inlinecell:focus /template/ Border#PART_BorderElement">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
         </Style>
 
         <!-- 通讯连接页顶部的两个切换按钮：通讯连接 / PLC连接 -->
@@ -404,7 +516,7 @@
             <Grid Grid.Column="0" Margin="0,8,6,0">
 
             <!-- 展开状态的左侧参数面板 -->
-            <Border Width="360" Background="{DynamicResource PanelBg}" BorderBrush="{DynamicResource BorderMain}" BorderThickness="1"
+            <Border Width="396" Background="{DynamicResource PanelBg}" BorderBrush="{DynamicResource BorderMain}" BorderThickness="1"
                     CornerRadius="8" ClipToBounds="True"
                     IsVisible="{Binding IsSettingsOpen}">
                 <Grid RowDefinitions="Auto,*">
@@ -768,7 +880,7 @@
 
                                         <Border Classes="card" Padding="12" IsEnabled="{Binding CanEditCommunication}">
                                             <StackPanel Orientation="Vertical" Spacing="10">
-                                                <Grid ColumnDefinitions="*,10,*" RowDefinitions="Auto,10,Auto,10,Auto">
+                                                <Grid ColumnDefinitions="*,10,*" RowDefinitions="Auto,10,Auto,10,Auto,10,Auto">
                                                     <StackPanel Grid.Row="0" Grid.Column="0" Orientation="Vertical" Spacing="4" Classes="field">
                                                         <TextBlock Classes="label" Text="PLC 类型"/>
                                                         <ComboBox Classes="param" ItemsSource="{Binding PlcTypes}"
@@ -782,27 +894,39 @@
                                                     </StackPanel>
 
                                                     <StackPanel Grid.Row="2" Grid.Column="0" Orientation="Vertical" Spacing="4" Classes="field"
+                                                                IsEnabled="{Binding IsPlcEnabled}">
+                                                        <TextBlock Classes="label" Text="主从角色"/>
+                                                        <ComboBox Classes="param" ItemsSource="{Binding PlcRoles}"
+                                                                  SelectedItem="{Binding SelectedPlcRole}"/>
+                                                    </StackPanel>
+                                                    <StackPanel Grid.Row="2" Grid.Column="2" Orientation="Vertical" Spacing="4" Classes="field"
+                                                                IsEnabled="{Binding IsPlcEnabled}">
+                                                        <TextBlock Classes="label" Text="反馈超时 (ms)"/>
+                                                        <TextBox Classes="param" Text="{Binding PlcTimeout, Mode=TwoWay, Converter={StaticResource SafeInt}}"/>
+                                                    </StackPanel>
+
+                                                    <StackPanel Grid.Row="4" Grid.Column="0" Orientation="Vertical" Spacing="4" Classes="field"
                                                                 IsEnabled="{Binding CanEditPlcSerialFields}">
                                                         <TextBlock Classes="label" Text="串口号"/>
                                                         <TextBox Classes="param" Text="{Binding PlcSerialPort, Mode=TwoWay}"
                                                                  PlaceholderText="COM1"/>
                                                     </StackPanel>
-                                                    <StackPanel Grid.Row="2" Grid.Column="2" Orientation="Vertical" Spacing="4" Classes="field"
+                                                    <StackPanel Grid.Row="4" Grid.Column="2" Orientation="Vertical" Spacing="4" Classes="field"
                                                                 IsEnabled="{Binding CanEditPlcSerialFields}">
                                                         <TextBlock Classes="label" Text="波特率"/>
                                                         <TextBox Classes="param" Text="{Binding PlcBaudRate, Mode=TwoWay, Converter={StaticResource SafeInt}}"/>
                                                     </StackPanel>
 
-                                                    <StackPanel Grid.Row="4" Grid.Column="0" Orientation="Vertical" Spacing="4" Classes="field"
+                                                    <StackPanel Grid.Row="6" Grid.Column="0" Orientation="Vertical" Spacing="4" Classes="field"
                                                                 IsEnabled="{Binding CanEditPlcIp}">
                                                         <TextBlock Classes="label" Text="PLC IP"/>
                                                         <TextBox Classes="param" Text="{Binding PlcIp, Mode=TwoWay}"
                                                                  PlaceholderText="127.0.0.1"/>
                                                     </StackPanel>
-                                                    <StackPanel Grid.Row="4" Grid.Column="2" Orientation="Vertical" Spacing="4" Classes="field"
-                                                                IsEnabled="{Binding IsPlcEnabled}">
-                                                        <TextBlock Classes="label" Text="反馈超时 (ms)"/>
-                                                        <TextBox Classes="param" Text="{Binding PlcTimeout, Mode=TwoWay, Converter={StaticResource SafeInt}}"/>
+                                                    <StackPanel Grid.Row="6" Grid.Column="2" Orientation="Vertical" Spacing="4" Classes="field"
+                                                                IsEnabled="{Binding CanEditPlcIp}">
+                                                        <TextBlock Classes="label" Text="PLC 端口"/>
+                                                        <TextBox Classes="param" Text="{Binding PlcPort, Mode=TwoWay, Converter={StaticResource SafeInt}}"/>
                                                     </StackPanel>
                                                 </Grid>
 
@@ -844,21 +968,29 @@
                                 </StackPanel>
                             </ScrollViewer>
 
-                            <!-- 页 1-2：通讯内容（第一路视觉发送 + 第二路 PLC Modbus 读写任务） -->
+                            <!-- 页 1-2：通讯内容（通讯内容 / PLC内容 双页切换） -->
                             <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
                                           IsVisible="{Binding IsChecked, ElementName=NavCommContent}">
-                                <StackPanel Orientation="Vertical" Spacing="12" Margin="14,14,14,18">
+                                <StackPanel Orientation="Vertical" Spacing="12" Margin="10,12,10,16">
                                     <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                                         <Path Data="M19,3H5A2,2 0 0,0 3,5V19A2,2 0 0,0 5,21H19A2,2 0 0,0 21,19V5A2,2 0 0,0 19,3M19,19H5V5H19V19M7,7H17V9H7V7M7,11H17V13H7V11M7,15H14V17H7V15Z"
                                               Fill="{DynamicResource Accent}" Width="15" Height="15" Stretch="Uniform" VerticalAlignment="Center"/>
                                         <TextBlock Text="通讯内容" Foreground="{DynamicResource TextPrimary}" FontSize="14" FontWeight="SemiBold"/>
                                     </StackPanel>
 
-                                    <!-- 卡片 1：第一路 · 视觉 / 主通讯发送 -->
-                                    <Border Classes="card" Padding="12">
+                                    <!-- 顶部切换：通讯内容 / PLC内容 -->
+                                    <Grid ColumnDefinitions="*,8,*">
+                                        <Button Grid.Column="0" Classes="segbtn" Classes.active="{Binding IsCommContentTabSelected}"
+                                                Content="通讯内容" Command="{Binding SelectCommContentTabCommand}"/>
+                                        <Button Grid.Column="2" Classes="segbtn" Classes.active="{Binding IsPlcContentTabSelected}"
+                                                Content="PLC内容" Command="{Binding SelectPlcContentTabCommand}"/>
+                                    </Grid>
+
+                                    <!-- 页 1：第一路 · 主通讯发送 -->
+                                    <Border Classes="card" Padding="12" IsVisible="{Binding IsCommContentTabSelected}">
                                         <StackPanel Orientation="Vertical" Spacing="9">
                                             <Grid ColumnDefinitions="*,Auto">
-                                                <TextBlock Text="第一路 · 视觉 / 主通讯发送" Foreground="{DynamicResource TextMuted}"
+                                                <TextBlock Text="第一路 · 主通讯发送" Foreground="{DynamicResource TextMuted}"
                                                            FontSize="10.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
                                                 <TextBlock Grid.Column="1" Text="{Binding ConnectionBadgeText}"
                                                            Foreground="{Binding ConnectionBadgeColor}" FontSize="10" FontWeight="SemiBold" VerticalAlignment="Center"/>
@@ -916,17 +1048,19 @@
 
                                             <Border Height="1" Background="{DynamicResource BorderMain}"/>
 
-                                            <StackPanel Orientation="Vertical" Spacing="3">
-                                                <TextBlock Text="{Binding LastVisionSentText, StringFormat='最近发送：{0}'}"
-                                                           Foreground="{DynamicResource TextTertiary}" FontSize="9.5" TextTrimming="CharacterEllipsis"/>
-                                                <TextBlock Text="{Binding LastVisionReceivedText, StringFormat='最近接收：{0}'}"
-                                                           Foreground="{DynamicResource TextTertiary}" FontSize="9.5" TextTrimming="CharacterEllipsis"/>
+                                            <StackPanel Orientation="Vertical" Spacing="4">
+                                                <TextBlock Text="最近发送：" Foreground="{DynamicResource TextFaint}" FontSize="9.5"/>
+                                                <TextBlock Text="{Binding LastVisionSentText}" Foreground="{DynamicResource TextTertiary}"
+                                                           FontSize="9.5" TextWrapping="Wrap" MinHeight="42" MaxLines="3"/>
+                                                <TextBlock Text="最近接收：" Foreground="{DynamicResource TextFaint}" FontSize="9.5" Margin="0,2,0,0"/>
+                                                <TextBlock Text="{Binding LastVisionReceivedText}" Foreground="{DynamicResource TextTertiary}"
+                                                           FontSize="9.5" TextWrapping="Wrap" MinHeight="42" MaxLines="3"/>
                                             </StackPanel>
                                         </StackPanel>
                                     </Border>
 
-                                    <!-- 卡片 2：第二路 · PLC Modbus 读写交互 -->
-                                    <Border Classes="card" Padding="12">
+                                    <!-- 页 2：第二路 · PLC Modbus 读写交互 -->
+                                    <Border Classes="card" Padding="10" IsVisible="{Binding IsPlcContentTabSelected}">
                                         <StackPanel Orientation="Vertical" Spacing="9">
                                             <Grid ColumnDefinitions="*,Auto">
                                                 <TextBlock Text="第二路 · PLC Modbus 交互" Foreground="{DynamicResource TextMuted}"
@@ -953,48 +1087,88 @@
 
                                             <Border Height="1" Background="{DynamicResource BorderMain}"/>
 
-                                            <!-- 交互明细行（与 PLC连接 页的交互数量 1~4 实时同步） -->
+                                            <!-- 交互明细块（每块含：读/写 + 执行 + 可扩展子表 序号|内容|类型|长度|倍率|偏移） -->
                                             <ItemsControl ItemsSource="{Binding PlcInteractionPoints}">
                                                 <ItemsControl.ItemTemplate>
                                                     <DataTemplate>
                                                         <Border Background="{DynamicResource InfoBoxBg}" BorderBrush="{DynamicResource CardBorder}"
-                                                                BorderThickness="1" CornerRadius="6" Padding="9,8" Margin="0,0,0,7">
+                                                                BorderThickness="1" CornerRadius="6" Padding="7,7" Margin="0,0,0,7">
                                                             <StackPanel Orientation="Vertical" Spacing="6">
-                                                                <Grid ColumnDefinitions="Auto,*,Auto">
+                                                                <!-- 块顶栏：交互 N + 起始地址 | 读/写 + 执行 -->
+                                                                <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto">
                                                                     <TextBlock Text="{Binding Title}" FontSize="11" FontWeight="SemiBold"
                                                                                Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center"/>
-                                                                    <TextBlock Grid.Column="1" Text="{Binding DataStartAddress, StringFormat='起始地址：{0}'}"
+                                                                    <TextBlock Grid.Column="1" Text="{Binding DataStartAddress, StringFormat='@{0}'}"
                                                                                FontSize="10" Foreground="{DynamicResource TextFaint}"
-                                                                               Margin="8,0,0,0" VerticalAlignment="Center"/>
-                                                                    <Button Grid.Column="2" Content="执行" FontSize="10" Padding="10,3"
+                                                                               Margin="5,0,0,0" VerticalAlignment="Center"/>
+                                                                    <CheckBox Grid.Column="2" Content="读" FontSize="10" MinHeight="20" Padding="3,0,6,0"
+                                                                              VerticalAlignment="Center"
+                                                                              IsChecked="{Binding IsReadDirection, Mode=TwoWay}"/>
+                                                                    <CheckBox Grid.Column="3" Content="写" FontSize="10" MinHeight="20" Padding="3,0,8,0"
+                                                                              VerticalAlignment="Center"
+                                                                              IsChecked="{Binding IsWriteDirection, Mode=TwoWay}"/>
+                                                                    <Button Grid.Column="4" Content="执行" FontSize="10" Padding="9,3"
                                                                             Background="{DynamicResource PrimaryBtnBg}" Foreground="White"
                                                                             BorderBrush="{DynamicResource PrimaryBtnBorder}" BorderThickness="1" CornerRadius="4"
                                                                             Command="{Binding DataContext.ExecutePlcInteractionCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                                             CommandParameter="{Binding}"/>
                                                                 </Grid>
 
-                                                                <Grid ColumnDefinitions="*,6,*">
-                                                                    <ComboBox Grid.Column="0" Classes="param"
-                                                                              ItemsSource="{Binding AvailableDirections}"
-                                                                              SelectedItem="{Binding Direction}"/>
-                                                                    <ComboBox Grid.Column="2" Classes="param"
-                                                                              ItemsSource="{Binding AvailablePurposes}"
-                                                                              SelectedItem="{Binding Purpose}"/>
+                                                                <!-- 表头：6个标题并成一排，序号下方紧贴数量框 -->
+                                                                <Grid ColumnDefinitions="26,2,*,2,50,2,46,2,36,2,34" RowDefinitions="Auto,Auto">
+                                                                    <TextBlock Grid.Row="0" Grid.Column="0" Text="序号" FontSize="9.5"
+                                                                               Foreground="{DynamicResource TextTertiary}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                                    <TextBlock Grid.Row="0" Grid.Column="2" Text="内容" FontSize="9.5"
+                                                                               Foreground="{DynamicResource TextTertiary}" VerticalAlignment="Center" Margin="2,0,0,0"/>
+                                                                    <TextBlock Grid.Row="0" Grid.Column="4" Text="类型" FontSize="9.5"
+                                                                               Foreground="{DynamicResource TextTertiary}" VerticalAlignment="Center" Margin="2,0,0,0"/>
+                                                                    <TextBlock Grid.Row="0" Grid.Column="6" Text="长度" FontSize="9.5"
+                                                                               Foreground="{DynamicResource TextTertiary}" VerticalAlignment="Center" Margin="2,0,0,0"/>
+                                                                    <TextBlock Grid.Row="0" Grid.Column="8" Text="倍率" FontSize="9.5"
+                                                                               Foreground="{DynamicResource TextTertiary}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                                    <TextBlock Grid.Row="0" Grid.Column="10" Text="偏移" FontSize="9.5"
+                                                                               Foreground="{DynamicResource TextTertiary}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                                    <TextBox Grid.Row="1" Grid.Column="0" Classes="cell" Width="26" Height="20" MinHeight="20" Margin="0,2,0,0"
+                                                                             Text="{Binding ItemCount, Mode=TwoWay, Converter={StaticResource SafeInt}}"
+                                                                             ToolTip.Tip="输出/读取项行数 (1~16)"/>
                                                                 </Grid>
 
-                                                                <Grid ColumnDefinitions="*,6,*">
-                                                                    <ComboBox Grid.Column="0" Classes="param"
-                                                                              ItemsSource="{Binding AvailableDataTypes}"
-                                                                              SelectedItem="{Binding DataType}"/>
-                                                                    <TextBox Grid.Column="2" Classes="param"
-                                                                             Text="{Binding WriteTestValue, Mode=TwoWay}"
-                                                                             IsEnabled="{Binding IsWriteDirection}"
-                                                                             PlaceholderText="测试写入值"/>
-                                                                </Grid>
+                                                                <!-- 明细行 1..N（选中 User: 后可直接在 User: 后输入该行自定义数值） -->
+                                                                <ItemsControl ItemsSource="{Binding Fields}">
+                                                                    <ItemsControl.ItemTemplate>
+                                                                        <DataTemplate>
+                                                                            <Grid ColumnDefinitions="26,2,*,2,50,2,46,2,36,2,34" Margin="0,2,0,0">
+                                                                                <TextBlock Grid.Column="0" Text="{Binding Index}" FontSize="10" FontWeight="SemiBold"
+                                                                                           Foreground="{DynamicResource TextSecondary}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                                                <Grid Grid.Column="2">
+                                                                                    <ComboBox Theme="{StaticResource CompactCellCombo}"
+                                                                                              ItemsSource="{x:Static vm:PlcInteractionPoint.AvailablePurposes}"
+                                                                                              SelectedItem="{Binding Content}"/>
+                                                                                    <TextBox Classes="inlinecell"
+                                                                                             Margin="28,2,13,2"
+                                                                                             IsVisible="{Binding IsCustomContent}"
+                                                                                             IsHitTestVisible="{Binding DataContext.IsWriteDirection, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                                                             Text="{Binding CustomValue, Mode=TwoWay}"/>
+                                                                                </Grid>
+                                                                                <ComboBox Grid.Column="4" Theme="{StaticResource CompactCellCombo}"
+                                                                                          ItemsSource="{x:Static vm:PlcInteractionPoint.AvailableValueTypes}"
+                                                                                          SelectedItem="{Binding ValueType}"/>
+                                                                                <ComboBox Grid.Column="6" Theme="{StaticResource CompactCellCombo}"
+                                                                                          ItemsSource="{x:Static vm:PlcInteractionPoint.AvailableByteLengths}"
+                                                                                          SelectedItem="{Binding ByteLength}"/>
+                                                                                <TextBox Grid.Column="8" Classes="cell" Text="{Binding Scale, Mode=TwoWay}"/>
+                                                                                <TextBox Grid.Column="10" Classes="cell" Text="{Binding Offset, Mode=TwoWay}"/>
+                                                                            </Grid>
+                                                                        </DataTemplate>
+                                                                    </ItemsControl.ItemTemplate>
+                                                                </ItemsControl>
 
-                                                                <TextBlock Text="{Binding LastResultText, StringFormat='回显：{0}'}"
-                                                                           Foreground="{DynamicResource TextTertiary}" FontSize="9.5"
-                                                                           TextTrimming="CharacterEllipsis"/>
+                                                                <StackPanel Orientation="Vertical" Spacing="2">
+                                                                    <TextBlock Text="回显：" Foreground="{DynamicResource TextFaint}" FontSize="9.5"/>
+                                                                    <TextBlock Text="{Binding LastResultText}"
+                                                                               Foreground="{DynamicResource TextTertiary}" FontSize="9.5"
+                                                                               TextWrapping="Wrap" MinHeight="68"/>
+                                                                </StackPanel>
                                                             </StackPanel>
                                                         </Border>
                                                     </DataTemplate>
@@ -1334,10 +1508,10 @@
                         <Button Content="未登录 · 点击登录" FontSize="11" FontWeight="SemiBold" Padding="11,4"
                                 Background="{DynamicResource DangerBoxBg}" Foreground="{DynamicResource DangerBoxText}"
                                 BorderBrush="{DynamicResource DangerBoxBorder}" BorderThickness="1" CornerRadius="13"
-                                IsVisible="{Binding !IsLoggedIn}" Command="{Binding OpenLoginPageCommand}"
+                                IsVisible="{Binding ShowLoginWarningPill}" Command="{Binding OpenLoginPageCommand}"
                                 ToolTip.Tip="当前为只读模式，点击前往登录操作员或管理员账号"/>
                         <Border Width="1" Height="16" Background="{DynamicResource BorderMain}" Margin="3,0" VerticalAlignment="Center"
-                                IsVisible="{Binding !IsLoggedIn}"/>
+                                IsVisible="{Binding ShowLoginWarningPill}"/>
 
                         <TextBlock Text="通信" Foreground="{DynamicResource TextFaint}" FontSize="11" VerticalAlignment="Center"/>
                         <Border Background="{DynamicResource PillBg}" BorderBrush="{Binding ConnectionBadgeColor}" BorderThickness="1"

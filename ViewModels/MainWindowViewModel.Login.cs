@@ -57,6 +57,8 @@ namespace LineChart.ViewModels
 
         public bool IsLoggedIn => AuthService.IsLoggedIn;
 
+        public bool ShowLoginWarningPill => AuthService.IsPermissionEnforcementEnabled && !IsLoggedIn;
+
         public bool IsAdmin => AuthService.CurrentRole == UserRole.Admin;
 
         public bool CanEditWorkOrder => AuthService.Can(Permission.EditWorkOrder);
@@ -84,6 +86,7 @@ namespace LineChart.ViewModels
         private void RefreshAuthState()
         {
             OnPropertyChanged(nameof(IsLoggedIn));
+            OnPropertyChanged(nameof(ShowLoginWarningPill));
             OnPropertyChanged(nameof(IsAdmin));
             OnPropertyChanged(nameof(OperatorDisplay));
             OnPropertyChanged(nameof(CanEditWorkOrder));

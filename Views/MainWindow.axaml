@@ -410,6 +410,14 @@
         </Style>
     </Window.Styles>
 
+    <!-- 文件菜单快捷键：新建 / 切换 / 保存 / 另存 -->
+    <Window.KeyBindings>
+        <KeyBinding Gesture="Ctrl+N" Command="{Binding NewSchemeCommand}"/>
+        <KeyBinding Gesture="Ctrl+O" Command="{Binding SwitchSchemeCommand}"/>
+        <KeyBinding Gesture="Ctrl+S" Command="{Binding SaveSchemeCommand}"/>
+        <KeyBinding Gesture="Ctrl+Shift+S" Command="{Binding SaveAsSchemeCommand}"/>
+    </Window.KeyBindings>
+
     <Grid RowDefinitions="Auto,Auto,*,Auto">
 
         <!-- ========== 自绘标题栏：左上角大图标 + 标题，右侧窗口按钮 ========== -->
@@ -454,10 +462,10 @@
                 </Grid.ColumnDefinitions>
                 <Menu Classes="topmenu" Background="Transparent" FontSize="12.5" Padding="4,1" VerticalAlignment="Center">
                     <MenuItem Header="文件(F)">
-                        <MenuItem Header="新建"/>
-                        <MenuItem Header="切换"/>
-                        <MenuItem Header="另存"/>
-                        <MenuItem Header="保存"/>
+                        <MenuItem Header="新建" Command="{Binding NewSchemeCommand}" InputGesture="Ctrl+N"/>
+                        <MenuItem Header="切换" Command="{Binding SwitchSchemeCommand}" InputGesture="Ctrl+O"/>
+                        <MenuItem Header="另存" Command="{Binding SaveAsSchemeCommand}" InputGesture="Ctrl+Shift+S"/>
+                        <MenuItem Header="保存" Command="{Binding SaveSchemeCommand}" InputGesture="Ctrl+S"/>
                     </MenuItem>
 
                     <MenuItem Header="视图(V)">
@@ -505,6 +513,18 @@
                         <MenuItem Header="日志" Command="{Binding OpenLogCommand}"/>
                     </MenuItem>
                 </Menu>
+
+                <!-- 菜单栏右侧：当前方案指示器（圆点表示有未保存修改） -->
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6"
+                            VerticalAlignment="Center" Margin="8,0,6,0"
+                            ToolTip.Tip="{Binding SchemeIndicatorToolTip}">
+                    <TextBlock Text="{Binding SchemeIndicatorText}"
+                               Foreground="{DynamicResource TextSecondary}"
+                               FontSize="11.5" VerticalAlignment="Center"/>
+                    <Ellipse Width="7" Height="7" Fill="{DynamicResource AvgValue}"
+                             VerticalAlignment="Center"
+                             IsVisible="{Binding SchemeDirty}"/>
+                </StackPanel>
             </Grid>
         </Border>
 

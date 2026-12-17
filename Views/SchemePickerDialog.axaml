@@ -1,0 +1,115 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="LineChart.Views.SchemePickerDialog"
+        Width="720" Height="480" MinWidth="600" MinHeight="380"
+        CanResize="True" ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource PanelBg}"
+        Title="切换方案"
+        KeyDown="OnWindowKeyDown">
+
+    <Window.Styles>
+        <Style Selector="ListBoxItem">
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="Margin" Value="0,2"/>
+            <Setter Property="CornerRadius" Value="6"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+        </Style>
+    </Window.Styles>
+
+    <Grid Background="{DynamicResource PanelBg}" RowDefinitions="Auto,*,Auto" Margin="22,18">
+
+        <!-- 标题与当前方案 -->
+        <StackPanel Grid.Row="0" Orientation="Vertical" Spacing="6" Margin="0,0,0,12">
+            <TextBlock Text="切换方案"
+                       Foreground="{DynamicResource TextPrimary}"
+                       FontSize="15" FontWeight="SemiBold"/>
+            <TextBlock Text="选择一个已保存方案。切换会同时替换通讯连接、通讯内容、图表绘参（含产品/工单标题）与工具唤起参数。"
+                       Foreground="{DynamicResource TextSecondary}"
+                       FontSize="12" TextWrapping="Wrap" LineHeight="19"/>
+            <TextBlock Name="CurrentSchemeText" Text=""
+                       Foreground="{DynamicResource TextTertiary}"
+                       FontSize="10.5"/>
+        </StackPanel>
+
+        <!-- 方案列表 -->
+        <Border Grid.Row="1" Background="{DynamicResource CardBg}"
+                BorderBrush="{DynamicResource BorderMain}" BorderThickness="1" CornerRadius="7" Padding="6">
+            <Grid>
+                <ListBox Name="SchemeList"
+                         Background="Transparent" BorderThickness="0" Padding="0"
+                         SelectionMode="Single"
+                         DoubleTapped="OnSchemeDoubleTapped">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <Border Padding="10,8" CornerRadius="6" ToolTip.Tip="{Binding FileName}">
+                                <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
+                                    <StackPanel Grid.Row="0" Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding Name}"
+                                                   Foreground="{DynamicResource TextPrimary}"
+                                                   FontSize="12.5" FontWeight="SemiBold"
+                                                   VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                        <Border Background="{DynamicResource PillBg}"
+                                                BorderBrush="{DynamicResource BorderSubtle}"
+                                                BorderThickness="1" CornerRadius="4" Padding="6,1"
+                                                VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding ProductDisplay}"
+                                                       Foreground="{DynamicResource Accent}"
+                                                       FontSize="10.5"/>
+                                        </Border>
+                                    </StackPanel>
+                                    <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding UpdatedAtDisplay}"
+                                               Foreground="{DynamicResource TextTertiary}"
+                                               FontSize="10.5" VerticalAlignment="Center" Margin="12,0,0,0"/>
+                                    <TextBlock Grid.Row="1" Grid.Column="0" Text="{Binding DescriptionDisplay}"
+                                               Foreground="{DynamicResource TextMuted}"
+                                               FontSize="11" Margin="0,5,12,0"
+                                               TextTrimming="CharacterEllipsis"/>
+                                    <TextBlock Grid.Row="1" Grid.Column="1"
+                                               Text="{Binding OperatorDisplay, StringFormat='操作人：{0}'}"
+                                               Foreground="{DynamicResource TextFaint}"
+                                               FontSize="10.5" Margin="12,5,0,0"
+                                               VerticalAlignment="Bottom"/>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+
+                <!-- 空目录状态 -->
+                <StackPanel Name="EmptyState" IsVisible="False"
+                            Orientation="Vertical" Spacing="8"
+                            HorizontalAlignment="Center" VerticalAlignment="Center"
+                            Margin="20">
+                    <TextBlock Text="还没有已保存的方案"
+                               Foreground="{DynamicResource TextSecondary}"
+                               FontSize="13" FontWeight="SemiBold"
+                               HorizontalAlignment="Center"/>
+                    <TextBlock Text="先在「文件 → 另存」中为当前方案命名保存，之后即可在这里一键切换。"
+                               Foreground="{DynamicResource TextTertiary}"
+                               FontSize="11" TextWrapping="Wrap" TextAlignment="Center"
+                               MaxWidth="380"/>
+                    <TextBlock Name="EmptyPathText" Text=""
+                               Foreground="{DynamicResource TextFaint}"
+                               FontSize="10" TextWrapping="Wrap" TextAlignment="Center"
+                               MaxWidth="420" Margin="0,4,0,0"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- 底部按钮 -->
+        <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="10"
+                    HorizontalAlignment="Right" Margin="0,14,0,0">
+            <Button Name="CancelButton" Content="取消" Click="OnCancelClick"
+                    Background="{DynamicResource CardBg}"
+                    Foreground="{DynamicResource TextSecondary}"
+                    BorderBrush="{DynamicResource BorderMain}" BorderThickness="1"
+                    CornerRadius="5" Padding="16,5" FontSize="11.5" FontWeight="SemiBold"/>
+            <Button Name="ConfirmButton" Content="切换到此方案" Click="OnConfirmClick"
+                    Background="{DynamicResource PrimaryBtnBg}"
+                    Foreground="White"
+                    BorderBrush="{DynamicResource PrimaryBtnBorder}" BorderThickness="1"
+                    CornerRadius="5" Padding="16,5" FontSize="11.5" FontWeight="SemiBold"/>
+        </StackPanel>
+    </Grid>
+</Window>

@@ -31,6 +31,9 @@ namespace LineChart.Views
         private bool _closeDialogOpen = false;
         private bool _confirmedClose = false;
 
+        // 方案弹窗流程防重入标记（新建/切换/另存共用一个模态流程）
+        private bool _schemeDialogOpen = false;
+
         /// <summary>
         /// 主窗口构造函数：初始化界面与组件
         /// </summary>
@@ -225,6 +228,208 @@ namespace LineChart.Views
         }
 
         /// <summary>
+        /// 文件菜单「新建」：先处理未保存修改，再确认断开运行中的通讯，最后重置四组方案参数。
+        /// </summary>
+        private async void NewSchemeAsync()
+        {
+            if (_schemeDialogOpen) return;
+            if (DataContext is not MainWindowViewModel vm) return;
+
+            _schemeDialogOpen = true;
+            try
+            {
+                if (!await ResolveSchemeDirtyAsync(vm)) return;
+                if (!await ConfirmDisconnectForSchemeAsync(vm, "新建方案")) return;
+
+                vm.ResetToNewScheme();
+            }
+            catch (Exception ex)
+            {
+                LogService.Error($"新建方案流程异常: {ex.Message}");
+                await ShowSchemeErrorAsync("新建方案失败", ex.Message);
+            }
+            finally
+            {
+                _schemeDialogOpen = false;
+            }
+        }
+
+        /// <summary>
+        /// 文件菜单「切换」：先选目标方案并读取校验，再处理未保存修改与断开通讯确认，
+        /// 最后一次性应用目标方案（含产品/工单标题，不自动重连）。
+        /// </summary>
+        private async void SwitchSchemeAsync()
+        {
+            if (_schemeDialogOpen) return;
+            if (DataContext is not MainWindowViewModel vm) return;
+
+            _schemeDialogOpen = true;
+            try
+            {
+                var schemes = SchemeService.GetAll();
+                var picker = new SchemePickerDialog(schemes, vm.CurrentSchemeFile, vm.SchemeDisplayName);
+                string? fileName = await picker.ShowDialog<string?>(this);
+                if (string.IsNullOrWhiteSpace(fileName)) return;
+
+                if (!SchemeService.TryLoad(fileName, out SchemeDocument? document, out string loadError) || document == null)
+                {
+                    await ShowSchemeErrorAsync("读取方案失败", loadError);
+                    return;
+                }
+
+                if (!await ResolveSchemeDirtyAsync(vm)) return;
+                if (!await ConfirmDisconnectForSchemeAsync(vm, "切换方案")) return;
+
+                if (!vm.LoadScheme(fileName, document, out string applyError))
+                {
+                    await ShowSchemeErrorAsync("切换方案失败", applyError);
+                }
+            }
+            catch (Exception ex)
+            {
+                LogService.Error($"切换方案流程异常: {ex.Message}");
+                await ShowSchemeErrorAsync("切换方案失败", ex.Message);
+            }
+            finally
+            {
+                _schemeDialogOpen = false;
+            }
+        }
+
+        /// <summary>
+        /// 文件菜单/快捷键「另存」：弹窗输入方案名称与说明并保存。
+        /// </summary>
+        private async void SaveAsSchemeAsync()
+        {
+            if (_schemeDialogOpen) return;
+            if (DataContext is not MainWindowViewModel vm) return;
+
+            _schemeDialogOpen = true;
+            try
+            {
+                await SaveSchemeAsDialogAsync(vm);
+            }
+            catch (Exception ex)
+            {
+                LogService.Error($"另存方案流程异常: {ex.Message}");
+                await ShowSchemeErrorAsync("另存方案失败", ex.Message);
+            }
+            finally
+            {
+                _schemeDialogOpen = false;
+            }
+        }
+
+        /// <summary>
+        /// 未保存修改三选一处理：保存（无当前方案时转另存）/ 不保存 / 取消。
+        /// 返回 false 表示用户取消或保存失败，调用方必须中止后续方案操作。
+        /// </summary>
+        private async Task<bool> ResolveSchemeDirtyAsync(MainWindowViewModel vm)
+        {
+            if (!vm.SchemeDirty) return true;
+
+            var dialog = new UnsavedChangesDialog(vm.SchemeDisplayName);
+            UnsavedChangesChoice choice = await dialog.ShowDialog<UnsavedChangesChoice>(this);
+
+            switch (choice)
+            {
+                case UnsavedChangesChoice.Save:
+                    if (vm.HasCurrentScheme)
+                    {
+                        if (!vm.TrySaveCurrentScheme(out string saveError))
+                        {
+                            await ShowSchemeErrorAsync("保存方案失败", saveError);
+                            return false;
+                        }
+
+                        vm.StatusMessage = $"方案已保存：{vm.CurrentSchemeName}";
+                        return true;
+                    }
+
+                    // 无当前命名方案：保存即转为另存流程
+                    return await SaveSchemeAsDialogAsync(vm);
+
+                case UnsavedChangesChoice.Discard:
+                    return true;
+
+                default:
+                    LogService.Info("方案操作：存在未保存修改，用户已取消");
+                    return false;
+            }
+        }
+
+        /// <summary>
+        /// 另存对话框：校验名称、处理同名覆盖确认后写入方案文件。
+        /// </summary>
+        private async Task<bool> SaveSchemeAsDialogAsync(MainWindowViewModel vm)
+        {
+            var dialog = new SaveSchemeDialog(vm.CurrentSchemeName, "");
+            SaveSchemeResult? result = await dialog.ShowDialog<SaveSchemeResult?>(this);
+            if (result == null) return false;
+
+            if (!SchemeService.TryBuildFileName(result.Name, out string fileName, out string nameError))
+            {
+                await ShowSchemeErrorAsync("方案名称无效", nameError);
+                return false;
+            }
+
+            if (SchemeService.Exists(fileName))
+            {
+                var overwriteDialog = new ConfirmDialog(
+                    "覆盖已有方案",
+                    $"方案「{result.Name}」已存在（{fileName}）。\n是否覆盖保存？旧版本会自动保留为 .bak 备份，覆盖后该方案成为当前方案。",
+                    "覆盖保存",
+                    "取消");
+                if (!await overwriteDialog.ShowDialog<bool>(this)) return false;
+            }
+
+            if (!vm.TrySaveSchemeAs(result.Name, result.Description, out string saveError))
+            {
+                await ShowSchemeErrorAsync("保存方案失败", saveError);
+                return false;
+            }
+
+            return true;
+        }
+
+        /// <summary>
+        /// 主通讯或 PLC 任一运行时，应用方案前必须二次确认断开；确认后立即停止两者且不自动重连。
+        /// </summary>
+        private async Task<bool> ConfirmDisconnectForSchemeAsync(MainWindowViewModel vm, string actionName)
+        {
+            if (!vm.HasActiveCommunication) return true;
+
+            var dialog = new ConfirmDialog(
+                $"{actionName}前断开通讯",
+                "主通讯或 PLC 当前正在运行，需要先断开通讯，是否继续？\n\n确认后将立即停止主通讯与 PLC 连接；应用方案后不会自动重连。",
+                "断开并继续",
+                "取消");
+
+            if (!await dialog.ShowDialog<bool>(this))
+            {
+                LogService.Info($"{actionName}：用户已取消断开通讯确认");
+                return false;
+            }
+
+            vm.StopCommunicationsForSchemeChange();
+            return true;
+        }
+
+        /// <summary>
+        /// 方案读写异常提示：同时更新状态栏并弹窗告知用户。
+        /// </summary>
+        private async Task ShowSchemeErrorAsync(string title, string message)
+        {
+            if (DataContext is MainWindowViewModel vm)
+            {
+                vm.StatusMessage = $"{title}：{message}";
+            }
+
+            var dialog = new MessageDialog(title, message, "知道了");
+            await dialog.ShowDialog(this);
+        }
+
+        /// <summary>
         /// 窗口已在屏幕上完全展开并可见后的生命周期回调
         /// 【工业经验】：绝对不要在构造函数里做繁重的跨控件事件绑定，因为此时控件可能尚未完成尺寸测量；
         /// 在 OnOpened 中绑定事件，能 100% 确保界面组件已经就绪，不会发生空引用或尺寸为 0 的 Bug。
@@ -361,6 +566,20 @@ namespace LineChart.Views
                         }
                     };
                 }
+
+                // 文件菜单/快捷键的方案流程：新建 / 切换 / 另存
+                kioskVm.OnNewSchemeRequested += () =>
+                {
+                    Avalonia.Threading.Dispatcher.UIThread.Post(NewSchemeAsync);
+                };
+                kioskVm.OnSwitchSchemeRequested += () =>
+                {
+                    Avalonia.Threading.Dispatcher.UIThread.Post(SwitchSchemeAsync);
+                };
+                kioskVm.OnSaveAsSchemeRequested += () =>
+                {
+                    Avalonia.Threading.Dispatcher.UIThread.Post(SaveAsSchemeAsync);
+                };
             }
 
             // 判断当前界面的数据上下文是否是 MainWindowViewModel，且折线图控件已成功寻得

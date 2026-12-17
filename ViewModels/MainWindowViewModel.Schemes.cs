@@ -160,7 +160,8 @@ namespace LineChart.ViewModels
             }
 
             SchemeConfig config = BuildSchemeConfig();
-            if (!SchemeService.TrySave(fileName, trimmedName, description ?? "", config, GetSchemeOperator(), out SchemeDocument? saved, out error))
+            string? normalizedDescription = string.IsNullOrWhiteSpace(description) ? null : description.Trim();
+            if (!SchemeService.TrySave(fileName, trimmedName, normalizedDescription, config, GetSchemeOperator(), out SchemeDocument? saved, out error))
             {
                 return false;
             }

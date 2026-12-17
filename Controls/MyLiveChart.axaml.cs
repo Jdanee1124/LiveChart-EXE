@@ -75,11 +75,19 @@ namespace LineChart.Controls
         private double standardValue = 1500.0;
         private bool _isAutoYScale = true; // 默认启用方案A：微观局部动态自适应缩放
 
-        // 核心双环缓存池：数值缓存、时间戳缓存、累计米数与是否超标标记
-        private readonly List<double> _valueBuffer = new();
-        private readonly List<DateTime> _timeBuffer = new();
-        private readonly List<double> _totalBuffer = new();
-        private readonly List<bool> _isNgBuffer = new();
+        // 实时缓冲保留的最大点数（与改动前一致）
+        private const int MaxPoints = 100000;
+
+        // 环形缓冲在上限之外留出的余量：保证“丢弃最老数据”一定发生在“覆盖最老数据”之前，
+        // 追加时永远不会覆盖掉还没来得及计入统计的老数据
+        private const int RingSlack = 5000;
+
+        // 核心环形缓存池：数值缓存、时间戳缓存、累计米数与是否超标标记
+        // 追加与裁剪都只移动头指针，不搬移数组；逻辑下标 0 仍是最老的数据
+        private readonly RingBuffer<double> _valueBuffer = new(MaxPoints + RingSlack);
+        private readonly RingBuffer<DateTime> _timeBuffer = new(MaxPoints + RingSlack);
+        private readonly RingBuffer<double> _totalBuffer = new(MaxPoints + RingSlack);
+        private readonly RingBuffer<bool> _isNgBuffer = new(MaxPoints + RingSlack);
         private readonly List<ExceedPointRecord> _liveExceedPoints = new();
 
         private double _liveSum;
@@ -158,8 +166,8 @@ namespace LineChart.Controls
         // 当前是否处于历史 CSV 回放状态
         public bool IsReplaying => _isReplaying;
 
-        // 当前参与绘制的数据源：回放时用回放缓存，否则用实时缓存
-        private List<double> ActiveValues => _isReplaying ? _replayValues : _valueBuffer;
+        // 当前参与绘制的数据源：回放时用回放缓存，否则用实时环形缓存
+        private IReadOnlyList<double> ActiveValues => _isReplaying ? _replayValues : _valueBuffer;
 
         // 供外部只读查询的实时指标属性（回放时自动反映回放数据，O(1) 计算）
         public int DataCount => ActiveValues.Count;
@@ -755,20 +763,22 @@ namespace LineChart.Controls
                 //    入队后 newValues / incomingTimes 的所有权转交给队列，本方法不再修改它们
                 CsvBackgroundWriter.Enqueue(ChartTitle, StandardValue, UpperLimit, LowerLimit, newValues, incomingTimes);
 
-                // 4. 【内存防爆保护】：采用 FIFO（先进先出）队列滑动窗口（保持 <= 10 万点）
-                if (_valueBuffer.Count > 100000)
+                // 4. 【内存防爆保护】：环形缓冲区滑动窗口（保持 <= 10 万点）
+                //    丢弃最老的数据只移动头指针，不再搬移整个数组；
+                //    累计均值与 OK/NG 计数仍按实际被丢弃的点重算，结果与改动前一致。
+                if (_valueBuffer.Count > MaxPoints)
                 {
-                    int removeCount = _valueBuffer.Count - 100000;
+                    int removeCount = _valueBuffer.Count - MaxPoints;
                     for (int k = 0; k < removeCount; k++)
                     {
                         _liveSum -= _valueBuffer[k];
                         if (_isNgBuffer[k]) _liveNgCount = Math.Max(0, _liveNgCount - 1);
                         else _liveOkCount = Math.Max(0, _liveOkCount - 1);
                     }
-                    _valueBuffer.RemoveRange(0, removeCount);
-                    _timeBuffer.RemoveRange(0, removeCount);
-                    _totalBuffer.RemoveRange(0, removeCount);
-                    _isNgBuffer.RemoveRange(0, removeCount);
+                    _valueBuffer.TrimOldest(removeCount);
+                    _timeBuffer.TrimOldest(removeCount);
+                    _totalBuffer.TrimOldest(removeCount);
+                    _isNgBuffer.TrimOldest(removeCount);
                     if (_liveExceedPoints.Count > 5000)
                     {
                         _liveExceedPoints.RemoveRange(0, _liveExceedPoints.Count - 5000);

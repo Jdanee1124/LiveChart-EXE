@@ -903,7 +903,7 @@ namespace LineChart.ViewModels
         private int _dataStartAddress;
 
         [ObservableProperty]
-        private string _direction;
+        private string _direction = "读取";
 
         // 决定下方子表行数的数量（1~16）
         [ObservableProperty]
@@ -919,12 +919,24 @@ namespace LineChart.ViewModels
 
         public event Action? FieldsChanged;
 
+        // 读/写方向互斥：必须且只能勾选一个，取消当前方向时拒绝并让界面回弹
         public bool IsWriteDirection
         {
             get => Direction == "写入";
             set
             {
-                if (value && Direction != "写入") Direction = "写入";
+                if (value)
+                {
+                    if (Direction != "写入") Direction = "写入";
+                    return;
+                }
+
+                // 不允许把“写入”取消成两个都不选：短暂切换再切回，触发真实值变化让界面勾选回弹
+                if (Direction == "写入")
+                {
+                    Direction = "读取";
+                    Direction = "写入";
+                }
             }
         }
 
@@ -933,7 +945,18 @@ namespace LineChart.ViewModels
             get => Direction != "写入";
             set
             {
-                if (value && Direction != "读取") Direction = "读取";
+                if (value)
+                {
+                    if (Direction != "读取") Direction = "读取";
+                    return;
+                }
+
+                // 不允许把“读取”取消成两个都不选：短暂切换再切回，触发真实值变化让界面勾选回弹
+                if (Direction != "写入")
+                {
+                    Direction = "写入";
+                    Direction = "读取";
+                }
             }
         }
 

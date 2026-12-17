@@ -34,6 +34,9 @@ namespace LineChart.Views
         // 方案弹窗流程防重入标记（新建/切换/另存共用一个模态流程）
         private bool _schemeDialogOpen = false;
 
+        // 图表绘参保存保护确认框防重入标记
+        private bool _chartParamsDialogOpen = false;
+
         /// <summary>
         /// 主窗口构造函数：初始化界面与组件
         /// </summary>
@@ -416,6 +419,50 @@ namespace LineChart.Views
         }
 
         /// <summary>
+        /// 图表绘参「保存」保护确认：展示改动明细、CSV 新建/续写提示与通讯运行警告，
+        /// 用户明确确认后才把整批草稿应用到 ViewModel；取消则保持现状。
+        /// </summary>
+        private async void ConfirmAndSaveChartParamsAsync()
+        {
+            if (_chartParamsDialogOpen) return;
+            if (DataContext is not MainWindowViewModel vm) return;
+
+            ChartParamsSavePlan? plan = vm.PendingChartParamsPlan;
+            if (plan == null) return;
+
+            _chartParamsDialogOpen = true;
+            try
+            {
+                var dialog = new ConfirmDialog(
+                    "保存图表绘参",
+                    plan.ConfirmationMessage,
+                    "确认保存",
+                    "取消");
+
+                bool confirmed = await dialog.ShowDialog<bool>(this);
+                if (!confirmed)
+                {
+                    vm.CancelPendingChartParamsSave();
+                    return;
+                }
+
+                if (!vm.ApplyChartParams(plan, out string error))
+                {
+                    await ShowSchemeErrorAsync("保存图表绘参失败", error);
+                }
+            }
+            catch (Exception ex)
+            {
+                LogService.Error($"保存图表绘参确认流程异常：{ex.Message}");
+                await ShowSchemeErrorAsync("保存图表绘参失败", ex.Message);
+            }
+            finally
+            {
+                _chartParamsDialogOpen = false;
+            }
+        }
+
+        /// <summary>
         /// 方案读写异常提示：同时更新状态栏并弹窗告知用户。
         /// </summary>
         private async Task ShowSchemeErrorAsync(string title, string message)
@@ -543,6 +590,12 @@ namespace LineChart.Views
                     LogService.Info("随本程序启动，自动唤起预设目标");
                     kioskVm.LaunchWakeTargetOnStartup();
                 }
+
+                // 图表绘参「保存」：必须先通过保护确认框，确认后才应用草稿（重点提示工单号变更会新建/切换 CSV）
+                kioskVm.OnSaveChartParamsRequested += () =>
+                {
+                    Avalonia.Threading.Dispatcher.UIThread.Post(ConfirmAndSaveChartParamsAsync);
+                };
 
                 // 文件菜单/快捷键的方案流程：新建 / 切换 / 另存
                 kioskVm.OnNewSchemeRequested += () =>

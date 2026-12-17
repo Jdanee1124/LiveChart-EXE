@@ -13,6 +13,7 @@ namespace LineChart.ViewModels
     /// - MainWindowViewModel.ChartView.cs      图表视图操作（复位/清空/跟随/聚焦/截图）
     /// - MainWindowViewModel.SystemSettings.cs 主题、单应用模式、运行日志
     /// - MainWindowViewModel.Login.cs          操作员/管理员登录登出
+    /// - MainWindowViewModel.ChartParams.cs    图表绘参草稿编辑、校验与保存保护
     /// - MainWindowViewModel.DataCommands.cs   查看数据 / 打开目录
     /// </summary>
     public partial class MainWindowViewModel : ViewModelBase
@@ -252,6 +253,9 @@ namespace LineChart.ViewModels
             // ========== 工具（唤起） ==========
             WakePath = cfg.WakePath ?? "";
             WakeOnStartup = cfg.WakeOnStartup;
+
+            // 图表绘参草稿同步为新方案的已生效值，并清除旧方案的待保存提示
+            ResetChartParamsDraftState();
         }
 
         /// <summary>
@@ -266,7 +270,7 @@ namespace LineChart.ViewModels
             if (e.PropertyName is nameof(UpperLimit) or nameof(LowerLimit) or nameof(StandardValue) or nameof(ChartTitle))
             {
                 OnPropertyChanged(nameof(VisionSendPreview));
-                if (AutoSendLimitsOnChange && e.PropertyName is nameof(UpperLimit) or nameof(LowerLimit) && IsCommActive)
+                if (AutoSendLimitsOnChange && e.PropertyName is nameof(UpperLimit) or nameof(LowerLimit) && IsCommActive && !_isApplyingChartParams)
                 {
                     _ = SendVisionLimitsAsync();
                 }

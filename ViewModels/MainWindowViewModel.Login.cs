@@ -96,6 +96,7 @@ namespace LineChart.ViewModels
             OnPropertyChanged(nameof(OperatorDisplay));
             OnPropertyChanged(nameof(CanEditWorkOrder));
             OnPropertyChanged(nameof(CanEditThreshold));
+            OnPropertyChanged(nameof(CanSaveChartParams));
             OnPropertyChanged(nameof(CanEditCommunication));
             OnPropertyChanged(nameof(CanOperateComm));
             OnPropertyChanged(nameof(CanToggleCommAndAuth));

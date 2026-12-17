@@ -1321,19 +1321,19 @@
                                         <StackPanel Orientation="Vertical" Spacing="12">
                                             <StackPanel Orientation="Vertical" Spacing="4" IsEnabled="{Binding CanEditWorkOrder}">
                                                 <TextBlock Classes="label" Text="工单号"/>
-                                                <TextBox Classes="param" Text="{Binding ChartTitle, Mode=TwoWay}"
-                                                         ToolTip.Tip="当前工单号（决定 CSV 文件名与图表标题）"/>
+                                                <TextBox x:Name="ChartTitleDraftBox" Classes="param" Text="{Binding ChartTitleDraft, Mode=TwoWay}"
+                                                         ToolTip.Tip="当前工单号草稿（点击保存并确认后才决定 CSV 文件名与图表标题）"/>
                                             </StackPanel>
 
                                             <StackPanel Orientation="Vertical" Spacing="12" IsEnabled="{Binding CanEditThreshold}">
                                             <Grid ColumnDefinitions="*,10,*">
                                                 <StackPanel Grid.Column="0" Orientation="Vertical" Spacing="4">
                                                     <TextBlock Classes="label" Text="Y 轴单位"/>
-                                                    <TextBox Classes="param" Text="{Binding YUnit, Mode=TwoWay}"/>
+                                                    <TextBox x:Name="YUnitDraftBox" Classes="param" Text="{Binding YUnitDraft, Mode=TwoWay}"/>
                                                 </StackPanel>
                                                 <StackPanel Grid.Column="2" Orientation="Vertical" Spacing="4">
                                                     <TextBlock Classes="label" Text="量程上限"/>
-                                                    <TextBox Classes="param" Text="{Binding YRangeMax, Mode=TwoWay, Converter={StaticResource SafeDouble}}"/>
+                                                    <TextBox x:Name="YRangeMaxDraftBox" Classes="param" Text="{Binding YRangeMaxDraft, Mode=TwoWay}"/>
                                                 </StackPanel>
                                             </Grid>
 
@@ -1343,8 +1343,8 @@
                                                 <Ellipse Width="7" Height="7" Fill="{DynamicResource Danger}" VerticalAlignment="Center"/>
                                                 <TextBlock Grid.Column="1" Text="上限阈值" Classes="label" Margin="8,0,0,0" VerticalAlignment="Center"/>
                                                 <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
-                                                    <TextBox Classes="param" Width="88"
-                                                             Text="{Binding UpperLimit, Mode=TwoWay, Converter={StaticResource SafeDouble}}"/>
+                                                    <TextBox x:Name="UpperLimitDraftBox" Classes="param" Width="88"
+                                                             Text="{Binding UpperLimitDraft, Mode=TwoWay}"/>
                                                     <TextBlock Text="{Binding YUnit}" Foreground="{DynamicResource TextFaint}" FontSize="10" VerticalAlignment="Center"/>
                                                 </StackPanel>
                                             </Grid>
@@ -1353,8 +1353,8 @@
                                                 <Ellipse Width="7" Height="7" Fill="{DynamicResource SuccessLine}" VerticalAlignment="Center"/>
                                                 <TextBlock Grid.Column="1" Text="标准值" Classes="label" Margin="8,0,0,0" VerticalAlignment="Center"/>
                                                 <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
-                                                    <TextBox Classes="param" Width="88"
-                                                             Text="{Binding StandardValue, Mode=TwoWay, Converter={StaticResource SafeDouble}}"/>
+                                                    <TextBox x:Name="StandardValueDraftBox" Classes="param" Width="88"
+                                                             Text="{Binding StandardValueDraft, Mode=TwoWay}"/>
                                                     <TextBlock Text="{Binding YUnit}" Foreground="{DynamicResource TextFaint}" FontSize="10" VerticalAlignment="Center"/>
                                                 </StackPanel>
                                             </Grid>
@@ -1363,11 +1363,31 @@
                                                 <Ellipse Width="7" Height="7" Fill="{DynamicResource Danger}" VerticalAlignment="Center"/>
                                                 <TextBlock Grid.Column="1" Text="下限阈值" Classes="label" Margin="8,0,0,0" VerticalAlignment="Center"/>
                                                 <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
-                                                    <TextBox Classes="param" Width="88"
-                                                             Text="{Binding LowerLimit, Mode=TwoWay, Converter={StaticResource SafeDouble}}"/>
+                                                    <TextBox x:Name="LowerLimitDraftBox" Classes="param" Width="88"
+                                                             Text="{Binding LowerLimitDraft, Mode=TwoWay}"/>
                                                     <TextBlock Text="{Binding YUnit}" Foreground="{DynamicResource TextFaint}" FontSize="10" VerticalAlignment="Center"/>
                                                 </StackPanel>
                                             </Grid>
+                                            </StackPanel>
+
+                                            <Border Height="1" Background="{DynamicResource BorderMain}"/>
+
+                                            <!-- 保存保护：草稿修改必须点击保存并二次确认后才生效，避免误改工单号创建新 CSV -->
+                                            <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                                                <Button x:Name="ResetChartParamsButton" Content="取消"
+                                                        FontSize="11" Padding="16,5" VerticalAlignment="Center"
+                                                        Background="{DynamicResource BorderMain}" Foreground="{DynamicResource TextSecondary}"
+                                                        BorderBrush="{DynamicResource ControlBorderStrong}" BorderThickness="1" CornerRadius="5"
+                                                        IsEnabled="{Binding CanResetChartParams}"
+                                                        Command="{Binding ResetChartParamsCommand}"
+                                                        ToolTip.Tip="取消未保存的修改，恢复为当前生效参数"/>
+                                                <Button x:Name="SaveChartParamsButton" Content="保存"
+                                                        FontSize="11" FontWeight="SemiBold" Padding="16,5" VerticalAlignment="Center"
+                                                        Background="{DynamicResource PrimaryBtnBg}" Foreground="White"
+                                                        BorderBrush="{DynamicResource PrimaryBtnBorder}" BorderThickness="1" CornerRadius="5"
+                                                        IsEnabled="{Binding CanSaveChartParams}"
+                                                        Command="{Binding SaveChartParamsCommand}"
+                                                        ToolTip.Tip="校验并弹出确认框，确认后才应用修改"/>
                                             </StackPanel>
                                         </StackPanel>
                                     </Border>

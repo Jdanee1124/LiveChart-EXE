@@ -462,55 +462,134 @@
                 </Grid.ColumnDefinitions>
                 <Menu Classes="topmenu" Background="Transparent" FontSize="12.5" Padding="4,1" VerticalAlignment="Center">
                     <MenuItem Header="文件(F)">
-                        <MenuItem Header="新建" Command="{Binding NewSchemeCommand}" InputGesture="Ctrl+N"/>
-                        <MenuItem Header="切换" Command="{Binding SwitchSchemeCommand}" InputGesture="Ctrl+O"/>
-                        <MenuItem Header="另存" Command="{Binding SaveAsSchemeCommand}" InputGesture="Ctrl+Shift+S"/>
-                        <MenuItem Header="保存" Command="{Binding SaveSchemeCommand}" InputGesture="Ctrl+S"/>
+                        <MenuItem Header="新建方案" Command="{Binding NewSchemeCommand}" InputGesture="Ctrl+N"/>
+                        <MenuItem Header="切换方案…" Command="{Binding SwitchSchemeCommand}" InputGesture="Ctrl+O"/>
+                        <MenuItem Header="保存方案" Command="{Binding SaveSchemeCommand}" InputGesture="Ctrl+S"/>
+                        <MenuItem Header="另存为…" Command="{Binding SaveAsSchemeCommand}" InputGesture="Ctrl+Shift+S"/>
+                        <Separator/>
+                        <MenuItem Header="打开方案目录" Command="{Binding OpenSchemeFolderCommand}"/>
                     </MenuItem>
 
                     <MenuItem Header="视图(V)">
-                        <MenuItem Header="参数配置面板显隐" Command="{Binding ToggleSettingsCommand}"/>
-                        <MenuItem Header="复位视口" Command="{Binding ResetViewCommand}"/>
-                        <MenuItem Header="微观聚焦" Command="{Binding ToggleAutoYCommand}"/>
-                        <MenuItem Header="自动跟随状态" Command="{Binding ToggleFollowCommand}"/>
-                        <MenuItem Header="主题">
-                            <MenuItem Header="深色" ToggleType="Radio" GroupName="AppTheme"
-                                      Command="{Binding SetDarkThemeCommand}"
-                                      IsChecked="{Binding IsDarkTheme, Mode=OneWay}"/>
-                            <MenuItem Header="浅色" ToggleType="Radio" GroupName="AppTheme"
-                                      Command="{Binding SetLightThemeCommand}"
-                                      IsChecked="{Binding IsLightTheme, Mode=OneWay}"/>
+                        <MenuItem Header="界面">
+                            <MenuItem Header="参数侧栏" ToggleType="CheckBox"
+                                      Command="{Binding ToggleSettingsCommand}"
+                                      IsChecked="{Binding IsSettingsOpen, Mode=OneWay}"/>
+                            <MenuItem Header="主题">
+                                <MenuItem Header="深色" ToggleType="Radio" GroupName="AppTheme"
+                                          Command="{Binding SetDarkThemeCommand}"
+                                          IsChecked="{Binding IsDarkTheme, Mode=OneWay}"/>
+                                <MenuItem Header="浅色" ToggleType="Radio" GroupName="AppTheme"
+                                          Command="{Binding SetLightThemeCommand}"
+                                          IsChecked="{Binding IsLightTheme, Mode=OneWay}"/>
+                            </MenuItem>
+                        </MenuItem>
+                        <MenuItem Header="图表">
+                            <MenuItem Header="自动跟随" ToggleType="CheckBox"
+                                      Command="{Binding ToggleFollowCommand}"
+                                      IsChecked="{Binding IsFollowing, Mode=OneWay}"/>
+                            <MenuItem Header="微观聚焦" ToggleType="CheckBox"
+                                      Command="{Binding ToggleAutoYCommand}"
+                                      IsChecked="{Binding IsAutoYScale, Mode=OneWay}"/>
+                            <Separator/>
+                            <MenuItem Header="复位视图" Command="{Binding ResetViewCommand}"/>
+                            <MenuItem Header="清空图表…" Command="{Binding ClearDataCommand}"
+                                      IsEnabled="{Binding CanClearChart}"/>
                         </MenuItem>
                     </MenuItem>
 
                     <MenuItem Header="通信(C)">
-                        <MenuItem Header="通信模式选择" Command="{Binding ToggleSettingsCommand}"/>
-                        <MenuItem Header="启动/停止" Command="{Binding ToggleCommCommand}"/>
-                        <MenuItem Header="刷新串口" Command="{Binding RefreshSerialPortsCommand}"/>
-                        <MenuItem Header="IP/端口/波特率设置" Command="{Binding ToggleSettingsCommand}"/>
+                        <MenuItem Header="通讯连接">
+                            <MenuItem Header="通讯参数（第一路）" Command="{Binding GoToCommConnectionCommand}"/>
+                            <MenuItem Header="PLC 连接参数（第二路）" Command="{Binding GoToPlcConnectionCommand}"/>
+                            <Separator/>
+                            <MenuItem Header="{Binding CommMenuActionText}"
+                                      Command="{Binding ToggleCommCommand}"
+                                      IsEnabled="{Binding CanToggleCommAndAuth}"/>
+                            <MenuItem Header="{Binding PlcMenuActionText}"
+                                      Command="{Binding TogglePlcConnectionCommand}"
+                                      IsEnabled="{Binding CanTogglePlcAndAuth}"/>
+                            <Separator/>
+                            <MenuItem Header="刷新串口列表" Command="{Binding RefreshSerialPortsCommand}"
+                                      IsEnabled="{Binding CanEditCommunication}"/>
+                        </MenuItem>
+                        <MenuItem Header="通讯内容">
+                            <MenuItem Header="通讯内容（第一路）" Command="{Binding GoToCommContentCommand}"/>
+                            <MenuItem Header="PLC 内容（第二路）" Command="{Binding GoToPlcContentCommand}"/>
+                            <Separator/>
+                            <MenuItem Header="下发上下限" Command="{Binding SendVisionLimitsCommand}"
+                                      IsEnabled="{Binding CanSendVision}"/>
+                            <MenuItem Header="发送自定义报文" Command="{Binding SendCustomVisionCommand}"
+                                      IsEnabled="{Binding CanSendVision}"/>
+                            <MenuItem Header="阈值变更自动下发" ToggleType="CheckBox"
+                                      IsChecked="{Binding AutoSendLimitsOnChange, Mode=TwoWay}"/>
+                            <Separator/>
+                            <MenuItem Header="写入全部 PLC 点" Command="{Binding WriteAllPlcPointsCommand}"
+                                      IsEnabled="{Binding CanOperatePlcContent}"/>
+                            <MenuItem Header="{Binding PlcPollingButtonText}"
+                                      Command="{Binding TogglePlcPollingCommand}"
+                                      IsEnabled="{Binding CanTogglePlcPolling}"/>
+                        </MenuItem>
                     </MenuItem>
 
                     <MenuItem Header="数据(D)">
-                        <MenuItem Header="查看当前 CSV" Command="{Binding ViewDataCommand}"/>
-                        <MenuItem Header="打开存储目录" Command="{Binding OpenFolderCommand}"/>
-                        <MenuItem Header="清空图表" Command="{Binding ClearDataCommand}"/>
+                        <MenuItem Header="打开查看数据页" Command="{Binding GoToDataPageCommand}"/>
+                        <MenuItem Header="用 Excel 打开当前 CSV" Command="{Binding ViewDataCommand}"
+                                  IsEnabled="{Binding CanViewData}"/>
+                        <MenuItem Header="Excel 导出">
+                            <MenuItem Header="导出（全部+仅超标）" Command="{Binding ExportAllWithNgCommand}"
+                                      IsEnabled="{Binding CanExportExcel}"/>
+                            <MenuItem Header="导出（仅全部数据）" Command="{Binding ExportAllOnlyCommand}"
+                                      IsEnabled="{Binding CanExportExcel}"/>
+                            <MenuItem Header="导出（仅超标 NG）" Command="{Binding ExportNgOnlyCommand}"
+                                      IsEnabled="{Binding CanExportExcel}"/>
+                            <Separator/>
+                            <MenuItem Header="打开上次导出文件" Command="{Binding OpenLastExportedExcelCommand}"
+                                      IsEnabled="{Binding HasExportedFile}"/>
+                        </MenuItem>
+                        <MenuItem Header="数据文件">
+                            <MenuItem Header="刷新文件列表" Command="{Binding RefreshCsvRecordsCommand}"/>
+                            <MenuItem Header="退出历史回放" Command="{Binding CloseCsvReplayCommand}"
+                                      IsEnabled="{Binding IsCsvReplaying}"/>
+                            <Separator/>
+                            <MenuItem Header="打开数据目录" Command="{Binding OpenFolderCommand}"/>
+                        </MenuItem>
                     </MenuItem>
 
                     <MenuItem Header="工具(T)">
-                        <MenuItem Header="唤起" Command="{Binding LaunchWakeTargetCommand}"/>
+                        <MenuItem Header="打开工具页" Command="{Binding GoToToolsPageCommand}"/>
+                        <Separator/>
                         <MenuItem Header="单应用模式" ToggleType="CheckBox"
                                   Command="{Binding ToggleKioskModeCommand}"
-                                  IsChecked="{Binding IsKioskMode, Mode=OneWay}"/>
+                                  IsChecked="{Binding IsKioskMode, Mode=OneWay}"
+                                  IsEnabled="{Binding CanToggleKiosk}"/>
+                        <MenuItem Header="启动即封屏" ToggleType="CheckBox"
+                                  IsChecked="{Binding KioskOnStartup, Mode=TwoWay}"
+                                  IsEnabled="{Binding CanToggleKiosk}"/>
+                        <MenuItem Header="唤起目标">
+                            <MenuItem Header="立即唤起" Command="{Binding LaunchWakeTargetCommand}"
+                                      IsEnabled="{Binding CanLaunchWake}"/>
+                            <MenuItem Header="随程序启动自动唤起" ToggleType="CheckBox"
+                                      IsChecked="{Binding WakeOnStartup, Mode=TwoWay}"
+                                      IsEnabled="{Binding CanEditCommunication}"/>
+                            <Separator/>
+                            <MenuItem Header="设置唤起路径…" Command="{Binding GoToToolsPageCommand}"
+                                      IsEnabled="{Binding CanEditCommunication}"/>
+                        </MenuItem>
                     </MenuItem>
 
-                    <MenuItem Header="登录/登出">
-                        <MenuItem Header="登录" Command="{Binding OpenLoginPageCommand}"/>
-                        <MenuItem Header="登出" Command="{Binding LogoutCommand}"/>
+                    <MenuItem Header="{Binding AccountMenuHeader}">
+                        <MenuItem Header="{Binding AccountLoginMenuText}" Command="{Binding OpenLoginPageCommand}"/>
+                        <MenuItem Header="登出" Command="{Binding LogoutCommand}" IsEnabled="{Binding IsLoggedIn}"/>
+                        <Separator IsVisible="{Binding IsAdmin}"/>
+                        <MenuItem Header="账号管理…" Command="{Binding GoToAccountManageCommand}"
+                                  IsVisible="{Binding IsAdmin}"/>
                     </MenuItem>
 
                     <MenuItem Header="帮助(H)">
-                        <MenuItem Header="Readme"/>
-                        <MenuItem Header="日志" Command="{Binding OpenLogCommand}"/>
+                        <MenuItem Header="使用说明" Command="{Binding OpenReadmeCommand}"/>
+                        <MenuItem Header="查看运行日志" Command="{Binding OpenLogCommand}"/>
+                        <MenuItem Header="打开日志目录" Command="{Binding OpenLogDirectoryCommand}"/>
                     </MenuItem>
                 </Menu>
 
@@ -568,7 +647,8 @@
                             <StackPanel Orientation="Vertical" Spacing="2" Margin="0,10,0,0" HorizontalAlignment="Center">
 
                                 <RadioButton x:Name="NavLogin" GroupName="ParamNav" Classes="paramnav"
-                                             Theme="{StaticResource ParamNavItem}" ToolTip.Tip="登录 / 登出">
+                                             Theme="{StaticResource ParamNavItem}" ToolTip.Tip="登录 / 登出"
+                                             IsChecked="{Binding IsLoginPageSelected, Mode=TwoWay}">
                                     <StackPanel Orientation="Vertical" Spacing="3" HorizontalAlignment="Center">
                                         <Path Data="M10,17V14H3V10H10V7L15,12L10,17M10,2H19A2,2 0 0,1 21,4V20A2,2 0 0,1 19,22H10A2,2 0 0,1 8,20V18H10V20H19V4H10V6H8V4A2,2 0 0,1 10,2Z"
                                               Width="15" Height="15" Stretch="Uniform" HorizontalAlignment="Center"/>
@@ -578,7 +658,8 @@
                                 </RadioButton>
 
                                 <RadioButton x:Name="NavComm" GroupName="ParamNav" Classes="paramnav"
-                                             Theme="{StaticResource ParamNavItem}" IsChecked="True" ToolTip.Tip="通讯连接">
+                                             Theme="{StaticResource ParamNavItem}" ToolTip.Tip="通讯连接"
+                                             IsChecked="{Binding IsCommPageSelected, Mode=TwoWay}">
                                     <StackPanel Orientation="Vertical" Spacing="3" HorizontalAlignment="Center">
                                         <Path Data="M1,9L2.5,10.5C6.5,6.5 13.5,6.5 17.5,10.5L19,9C14,4 6,4 1,9M5,13L6.5,14.5C9,12 12,12 14.5,14.5L16,13C12.5,9.5 7.5,9.5 5,13M8.5,16.5L10,18C11.5,16.5 13.5,16.5 15,18L16.5,16.5C14,14 10,14 8.5,16.5Z"
                                               Width="15" Height="15" Stretch="Uniform" HorizontalAlignment="Center"/>
@@ -588,7 +669,8 @@
                                 </RadioButton>
 
                                 <RadioButton x:Name="NavCommContent" GroupName="ParamNav" Classes="paramnav"
-                                             Theme="{StaticResource ParamNavItem}" ToolTip.Tip="通讯内容">
+                                             Theme="{StaticResource ParamNavItem}" ToolTip.Tip="通讯内容"
+                                             IsChecked="{Binding IsCommContentPageSelected, Mode=TwoWay}">
                                     <StackPanel Orientation="Vertical" Spacing="3" HorizontalAlignment="Center">
                                         <Path Data="M19,3H5A2,2 0 0,0 3,5V19A2,2 0 0,0 5,21H19A2,2 0 0,0 21,19V5A2,2 0 0,0 19,3M19,19H5V5H19V19M7,7H17V9H7V7M7,11H17V13H7V11M7,15H14V17H7V15Z"
                                               Width="15" Height="15" Stretch="Uniform" HorizontalAlignment="Center"/>
@@ -598,7 +680,8 @@
                                 </RadioButton>
 
                                 <RadioButton x:Name="NavChartParams" GroupName="ParamNav" Classes="paramnav"
-                                             Theme="{StaticResource ParamNavItem}" ToolTip.Tip="图表绘参">
+                                             Theme="{StaticResource ParamNavItem}" ToolTip.Tip="图表绘参"
+                                             IsChecked="{Binding IsChartParamsPageSelected, Mode=TwoWay}">
                                     <StackPanel Orientation="Vertical" Spacing="3" HorizontalAlignment="Center">
                                         <Path Data="M21,6H3C1.9,6 1,6.9 1,8V16C1,17.1 1.9,18 3,18H21C22.1,18 23,17.1 23,16V8C23,6.9 22.1,6 21,6M21,16H3V8H21V16M7,10H5V14H7V10M11,10H9V14H11V10M15,10H13V14H15V10M19,10H17V14H19V10Z"
                                               Width="15" Height="15" Stretch="Uniform" HorizontalAlignment="Center"/>
@@ -608,7 +691,8 @@
                                 </RadioButton>
 
                                 <RadioButton x:Name="NavDataRecords" GroupName="ParamNav" Classes="paramnav"
-                                             Theme="{StaticResource ParamNavItem}" ToolTip.Tip="查看数据（历史 CSV 回放）">
+                                             Theme="{StaticResource ParamNavItem}" ToolTip.Tip="查看数据（历史 CSV 回放）"
+                                             IsChecked="{Binding IsDataPageSelected, Mode=TwoWay}">
                                     <StackPanel Orientation="Vertical" Spacing="3" HorizontalAlignment="Center">
                                         <Path Data="M3,13H5V11H3V13M3,17H5V15H3V17M3,9H5V7H3V9M7,13H21V11H7V13M7,17H21V15H7V17M7,9V7H21V9H7Z"
                                               Width="15" Height="15" Stretch="Uniform" HorizontalAlignment="Center"/>
@@ -618,7 +702,8 @@
                                 </RadioButton>
 
                                 <RadioButton x:Name="NavTools" GroupName="ParamNav" Classes="paramnav"
-                                             Theme="{StaticResource ParamNavItem}" ToolTip.Tip="工具">
+                                             Theme="{StaticResource ParamNavItem}" ToolTip.Tip="工具"
+                                             IsChecked="{Binding IsToolsPageSelected, Mode=TwoWay}">
                                     <StackPanel Orientation="Vertical" Spacing="3" HorizontalAlignment="Center">
                                         <Path Data="M22.7,19L13.6,9.9C14.5,7.6 14,4.9 12.1,3C10.1,1 7.1,0.6 4.7,1.7L9,6L6,9L1.6,4.7C0.4,7.1 0.9,10.1 2.9,12.1C4.8,14 7.5,14.5 9.8,13.6L18.9,22.7C19.3,23.1 19.9,23.1 20.3,22.7L22.6,20.4C23.1,20 23.1,19.3 22.7,19Z"
                                               Width="15" Height="15" Stretch="Uniform" HorizontalAlignment="Center"/>
@@ -634,7 +719,7 @@
 
                             <!-- 页 0：登录 / 登出 -->
                             <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
-                                          IsVisible="{Binding IsChecked, ElementName=NavLogin}">
+                                          IsVisible="{Binding IsLoginPageSelected}">
                                 <StackPanel Orientation="Vertical" Spacing="12" Margin="14,14,14,18">
 
                                     <StackPanel Orientation="Vertical" Spacing="3">
@@ -665,9 +750,9 @@
                                                 <Button Content="登录" FontSize="11" FontWeight="SemiBold" Padding="16,5"
                                                         Background="{DynamicResource PrimaryBtnBg}" Foreground="White" BorderBrush="{DynamicResource PrimaryBtnBorder}" BorderThickness="1"
                                                         CornerRadius="5" Command="{Binding LoginCommand}"/>
-                                                <Button Content="登出" FontSize="11" Padding="16,5"
+                                                <Button x:Name="PageLogoutButton" Content="登出" FontSize="11" Padding="16,5"
                                                         Background="{DynamicResource BorderMain}" Foreground="{DynamicResource TextSecondary}" BorderBrush="{DynamicResource ControlBorderStrong}" BorderThickness="1"
-                                                        CornerRadius="5" Command="{Binding LogoutCommand}"/>
+                                                        CornerRadius="5" IsEnabled="{Binding IsLoggedIn}" Command="{Binding LogoutCommand}"/>
                                             </StackPanel>
                                         </StackPanel>
                                     </Border>
@@ -747,7 +832,7 @@
 
                             <!-- 页 1：通讯连接 -->
                             <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
-                                          IsVisible="{Binding IsChecked, ElementName=NavComm}">
+                                          IsVisible="{Binding IsCommPageSelected}">
                                 <StackPanel Orientation="Vertical" Spacing="12" Margin="14,14,14,18">
 
                                     <StackPanel Orientation="Vertical" Spacing="3">
@@ -990,7 +1075,7 @@
 
                             <!-- 页 1-2：通讯内容（通讯内容 / PLC内容 双页切换） -->
                             <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
-                                          IsVisible="{Binding IsChecked, ElementName=NavCommContent}">
+                                          IsVisible="{Binding IsCommContentPageSelected}">
                                 <StackPanel Orientation="Vertical" Spacing="12" Margin="10,12,10,16">
                                     <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                                         <Path Data="M19,3H5A2,2 0 0,0 3,5V19A2,2 0 0,0 5,21H19A2,2 0 0,0 21,19V5A2,2 0 0,0 19,3M19,19H5V5H19V19M7,7H17V9H7V7M7,11H17V13H7V11M7,15H14V17H7V15Z"
@@ -1049,6 +1134,7 @@
                                                             Padding="10,5" Margin="8,0,0,0" VerticalAlignment="Center"
                                                             Background="{DynamicResource PrimaryBtnBg}" Foreground="White"
                                                             BorderBrush="{DynamicResource PrimaryBtnBorder}" BorderThickness="1" CornerRadius="5"
+                                                            IsEnabled="{Binding CanSendVision}"
                                                             Command="{Binding SendVisionLimitsCommand}"/>
                                                 </Grid>
                                             </Border>
@@ -1062,6 +1148,7 @@
                                                     <Button Grid.Column="2" Content="发送" FontSize="10.5" Padding="12,5"
                                                             Background="{DynamicResource BorderMain}" Foreground="{DynamicResource TextSecondary}"
                                                             BorderBrush="{DynamicResource ControlBorderStrong}" BorderThickness="1" CornerRadius="5"
+                                                            IsEnabled="{Binding CanSendVision}"
                                                             Command="{Binding SendCustomVisionCommand}"/>
                                                 </Grid>
                                             </StackPanel>
@@ -1200,11 +1287,13 @@
                                                         HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
                                                         Background="{DynamicResource BorderMain}" Foreground="{DynamicResource TextSecondary}"
                                                         BorderBrush="{DynamicResource ControlBorderStrong}" BorderThickness="1" CornerRadius="5"
+                                                        IsEnabled="{Binding CanOperatePlcContent}"
                                                         Command="{Binding WriteAllPlcPointsCommand}"/>
                                                 <Button Grid.Column="2" Content="{Binding PlcPollingButtonText}" FontSize="10.5" FontWeight="SemiBold"
                                                         Padding="10,5" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
                                                         Background="{DynamicResource PrimaryBtnBg}" Foreground="White"
                                                         BorderBrush="{DynamicResource PrimaryBtnBorder}" BorderThickness="1" CornerRadius="5"
+                                                        IsEnabled="{Binding CanTogglePlcPolling}"
                                                         Command="{Binding TogglePlcPollingCommand}"/>
                                             </Grid>
 
@@ -1217,7 +1306,7 @@
 
                             <!-- 页 2：图表绘参（线缆显示参数 + 阈值参考线，合并为一块） -->
                             <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
-                                          IsVisible="{Binding IsChecked, ElementName=NavChartParams}">
+                                          IsVisible="{Binding IsChartParamsPageSelected}">
                                 <StackPanel Orientation="Vertical" Spacing="12" Margin="14,14,14,18">
 
                                     <StackPanel Orientation="Vertical" Spacing="3">
@@ -1287,7 +1376,7 @@
 
                             <!-- 页 4：查看数据（历史回放 + 超限统计 + Excel 筛选导出） -->
                             <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
-                                          IsVisible="{Binding IsChecked, ElementName=NavDataRecords}">
+                                          IsVisible="{Binding IsDataPageSelected}">
                                 <StackPanel Orientation="Vertical" Spacing="12" Margin="14,14,14,18">
 
                                     <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
@@ -1358,7 +1447,7 @@
                                                 <Button Grid.Column="2" Content="导出" FontSize="10.5" FontWeight="SemiBold" Padding="14,5"
                                                         Background="{DynamicResource PrimaryBtnBg}" Foreground="White"
                                                         BorderBrush="{DynamicResource PrimaryBtnBorder}" BorderThickness="1" CornerRadius="5"
-                                                        IsEnabled="{Binding CanViewData}"
+                                                        IsEnabled="{Binding CanExportExcel}"
                                                         Command="{Binding ExportExcelCommand}"/>
                                             </Grid>
                                             <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding HasExportedFile}">
@@ -1377,7 +1466,7 @@
                                         <StackPanel Orientation="Vertical" Spacing="8">
 
                                             <Grid ColumnDefinitions="*,Auto,Auto">
-                                                <TextBlock Text="D:\MyData" Foreground="{DynamicResource TextMuted}"
+                                                <TextBlock Text="{Binding DataDirectory}" Foreground="{DynamicResource TextMuted}"
                                                            FontSize="10.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
                                                 <Button Grid.Column="1" Content="Excel 打开" FontSize="10" Padding="8,4" Margin="0,0,6,0"
                                                         Background="{DynamicResource BorderMain}" Foreground="{DynamicResource TextSecondary}"
@@ -1427,7 +1516,7 @@
 
                             <!-- 页 5：工具 -->
                             <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
-                                          IsVisible="{Binding IsChecked, ElementName=NavTools}">
+                                          IsVisible="{Binding IsToolsPageSelected}">
                                 <StackPanel Orientation="Vertical" Spacing="12" Margin="14,14,14,18">
 
                                     <StackPanel Orientation="Vertical" Spacing="3">
@@ -1468,7 +1557,7 @@
                                                     Background="{DynamicResource PrimaryBtnBg}" Foreground="White"
                                                     BorderBrush="{DynamicResource PrimaryBtnBorder}" BorderThickness="1"
                                                     CornerRadius="5" FontSize="11.5" FontWeight="SemiBold"
-                                                    IsEnabled="{Binding CanLaunchExternal}"
+                                                    IsEnabled="{Binding CanLaunchWake}"
                                                     Command="{Binding LaunchWakeTargetCommand}"/>
 
                                             <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,2,0,0"
@@ -1492,7 +1581,7 @@
                                                   Fill="{DynamicResource FolderIcon}" Width="18" Height="18" Stretch="Uniform" VerticalAlignment="Center"/>
                                             <StackPanel Grid.Column="1" Orientation="Vertical" Spacing="2" Margin="9,0,8,0" VerticalAlignment="Center">
                                                 <TextBlock Text="数据目录" Foreground="{DynamicResource TextMuted}" FontSize="10.5"/>
-                                                <TextBlock Text="D:\MyData" Foreground="{DynamicResource TextFaint}" FontSize="9.5"/>
+                                                <TextBlock Text="{Binding DataDirectory}" Foreground="{DynamicResource TextFaint}" FontSize="9.5"/>
                                             </StackPanel>
                                             <Button Grid.Column="2" Content="打开" Padding="10,4" FontSize="10"
                                                     Background="{DynamicResource BorderMain}" Foreground="{DynamicResource TextSecondary}" BorderBrush="{DynamicResource ControlBorderStrong}" BorderThickness="1"
@@ -1576,7 +1665,9 @@
                                           YRangeMax="{Binding YRangeMax}"
                                           UpperLimit="{Binding UpperLimit}"
                                           LowerLimit="{Binding LowerLimit}"
-                                          StandardValue="{Binding StandardValue}"/>
+                                          StandardValue="{Binding StandardValue}"
+                                          IsAutoYScale="{Binding IsAutoYScale, Mode=TwoWay}"
+                                          IsFollowing="{Binding IsFollowing, Mode=TwoWay}"/>
                 </Border>
             </Grid>
         </Grid>
@@ -1605,7 +1696,7 @@
                         <TextBlock Text="{Binding OperatorDisplay}" Foreground="{DynamicResource TextSecondary}" FontSize="11" FontWeight="SemiBold"/>
                     </StackPanel>
 
-                    <TextBlock Text="存储: D:\MyData" Foreground="{DynamicResource TextDim}" FontSize="11" VerticalAlignment="Center"/>
+                    <TextBlock Text="{Binding DataDirectory, StringFormat='存储: {0}'}" Foreground="{DynamicResource TextDim}" FontSize="11" VerticalAlignment="Center"/>
                 </StackPanel>
 
                 <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">

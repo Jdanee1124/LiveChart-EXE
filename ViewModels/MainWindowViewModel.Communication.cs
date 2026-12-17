@@ -146,7 +146,9 @@ namespace LineChart.ViewModels
 
         private void SaveIfReady()
         {
-            if (!_isInitializing) SaveCurrentConfig();
+            if (_isInitializing) return;
+            if (!SchemeDirty) SchemeDirty = true;
+            SaveCurrentConfig();
         }
 
         /// <summary>
@@ -154,7 +156,9 @@ namespace LineChart.ViewModels
         /// </summary>
         private void OnPlcPointChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
         {
-            if (!_isInitializing) SaveCurrentConfig();
+            if (_isInitializing) return;
+            if (!SchemeDirty) SchemeDirty = true;
+            SaveCurrentConfig();
         }
 
         // ========== PLC 连接状态与启停（由 NModbus 独占管理底层链路） ==========

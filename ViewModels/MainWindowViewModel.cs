@@ -98,6 +98,7 @@ namespace LineChart.ViewModels
         {
             var cfg = ConfigService.Load();
             ApplyConfig(cfg);
+            RestoreSchemePointer(cfg);
         }
 
         /// <summary>
@@ -271,8 +272,27 @@ namespace LineChart.ViewModels
                 }
             }
 
-            // 过滤判断：只有当属于配方参数的属性发生变化时，才触发写入 config.json
-            if (e.PropertyName is nameof(ChartTitle) or nameof(YUnit) or nameof(YRangeMax)
+            // 方案参数发生变化时标记“未保存”，并连同当前方案指针一起写入 config.json
+            bool isSchemeProperty = IsSchemePropertyName(e.PropertyName);
+            if (isSchemeProperty && !SchemeDirty)
+            {
+                SchemeDirty = true;
+            }
+
+            if (isSchemeProperty
+                || e.PropertyName is nameof(ThemeName) or nameof(IsKioskMode) or nameof(KioskOnStartup))
+            {
+                SaveCurrentConfig();
+            }
+        }
+
+        /// <summary>
+        /// 判断属性是否属于方案四组参数（通讯连接/通讯内容/图表绘参/工具唤起）；
+        /// 主题、封屏等本机状态不计入方案脏标记。
+        /// </summary>
+        private static bool IsSchemePropertyName(string? propertyName)
+        {
+            return propertyName is nameof(ChartTitle) or nameof(YUnit) or nameof(YRangeMax)
                 or nameof(UpperLimit) or nameof(StandardValue) or nameof(LowerLimit)
                 or nameof(SelectedCommType)
                 or nameof(ServerIp) or nameof(ServerPort)
@@ -284,11 +304,7 @@ namespace LineChart.ViewModels
                 or nameof(PlcInteractionCount)
                 or nameof(VisionSendTemplate) or nameof(VisionLineEnding) or nameof(AutoSendLimitsOnChange)
                 or nameof(PlcSlaveId) or nameof(PlcPollIntervalMs) or nameof(PlcAddressMode)
-                or nameof(ThemeName) or nameof(IsKioskMode) or nameof(KioskOnStartup) or nameof(WakePath)
-                or nameof(WakeOnStartup))
-            {
-                SaveCurrentConfig();
-            }
+                or nameof(WakePath) or nameof(WakeOnStartup);
         }
 
         /// <summary>
@@ -319,6 +335,9 @@ namespace LineChart.ViewModels
             cfg.Theme = ThemeName;
             cfg.SingleAppMode = IsKioskMode;
             cfg.KioskOnStartup = KioskOnStartup;
+            cfg.CurrentSchemeFile = CurrentSchemeFile;
+            cfg.CurrentSchemeName = CurrentSchemeName;
+            cfg.SchemeDirty = SchemeDirty;
             return cfg;
         }
 
@@ -327,29 +346,29 @@ namespace LineChart.ViewModels
         /// </summary>
         private void PopulateSchemeConfig(SchemeConfig cfg)
         {
-            // 图表绘参
-            cfg.ChartTitle = ChartTitle;
-            cfg.YUnit = YUnit;
+            // 图表绘参（空缺字段落回安全默认值，保证方案文件通过读取校验）
+            cfg.ChartTitle = string.IsNullOrWhiteSpace(ChartTitle) ? "网线" : ChartTitle;
+            cfg.YUnit = string.IsNullOrWhiteSpace(YUnit) ? "mm" : YUnit;
             cfg.YRangeMax = YRangeMax;
             cfg.UpperLimit = UpperLimit;
             cfg.StandardValue = StandardValue;
             cfg.LowerLimit = LowerLimit;
 
             // 通讯连接
-            cfg.SelectedCommType = SelectedCommType;
-            cfg.ServerIp = ServerIp;
+            cfg.SelectedCommType = string.IsNullOrWhiteSpace(SelectedCommType) ? "网络通讯 (服务端)" : SelectedCommType;
+            cfg.ServerIp = string.IsNullOrWhiteSpace(ServerIp) ? "127.0.0.1" : ServerIp;
             cfg.ServerPort = ServerPort;
-            cfg.ClientTargetIp = ClientTargetIp;
+            cfg.ClientTargetIp = string.IsNullOrWhiteSpace(ClientTargetIp) ? "127.0.0.1" : ClientTargetIp;
             cfg.ClientTargetPort = ClientTargetPort;
-            cfg.SerialPortName = SelectedSerialPort;
+            cfg.SerialPortName = string.IsNullOrWhiteSpace(SelectedSerialPort) ? "COM1" : SelectedSerialPort;
             cfg.SerialBaudRate = SelectedBaudRate;
             cfg.CommObjectCount = CommObjectCount;
-            cfg.PlcType = SelectedPlcType;
-            cfg.PlcConnectionMode = SelectedPlcConnectionType;
-            cfg.PlcRole = SelectedPlcRole;
-            cfg.PlcSerialPort = PlcSerialPort;
+            cfg.PlcType = string.IsNullOrWhiteSpace(SelectedPlcType) ? "不使用" : SelectedPlcType;
+            cfg.PlcConnectionMode = string.IsNullOrWhiteSpace(SelectedPlcConnectionType) ? "串口" : SelectedPlcConnectionType;
+            cfg.PlcRole = string.IsNullOrWhiteSpace(SelectedPlcRole) ? "主站" : SelectedPlcRole;
+            cfg.PlcSerialPort = string.IsNullOrWhiteSpace(PlcSerialPort) ? "COM1" : PlcSerialPort;
             cfg.PlcBaudRate = PlcBaudRate;
-            cfg.PlcIp = PlcIp;
+            cfg.PlcIp = string.IsNullOrWhiteSpace(PlcIp) ? "127.0.0.1" : PlcIp;
             cfg.PlcPort = PlcPort;
             cfg.PlcTimeout = PlcTimeout;
             cfg.PlcInteractionCount = PlcInteractionCount;
@@ -371,15 +390,15 @@ namespace LineChart.ViewModels
             }).ToList();
 
             // 通讯内容
-            cfg.VisionSendTemplate = VisionSendTemplate;
-            cfg.VisionLineEnding = VisionLineEnding;
+            cfg.VisionSendTemplate = string.IsNullOrWhiteSpace(VisionSendTemplate) ? "SET,UP={Upper},LOW={Lower}" : VisionSendTemplate;
+            cfg.VisionLineEnding = string.IsNullOrWhiteSpace(VisionLineEnding) ? "CRLF" : VisionLineEnding;
             cfg.AutoSendLimitsOnChange = AutoSendLimitsOnChange;
             cfg.PlcSlaveId = PlcSlaveId;
             cfg.PlcPollIntervalMs = PlcPollIntervalMs;
-            cfg.PlcAddressMode = PlcAddressMode;
+            cfg.PlcAddressMode = string.IsNullOrWhiteSpace(PlcAddressMode) ? "直接地址" : PlcAddressMode;
 
             // 工具（唤起）
-            cfg.WakePath = WakePath;
+            cfg.WakePath = WakePath ?? "";
             cfg.WakeOnStartup = WakeOnStartup;
         }
 

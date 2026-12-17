@@ -135,6 +135,17 @@ namespace LineChart.Services
 
         // 是否在软件每次启动时自动进入封屏锁定状态
         public bool KioskOnStartup { get; set; } = false;
+
+        // ========== 当前方案指针（只存文件名，不存绝对路径，避免迁移/备份后失效） ==========
+
+        // 当前已加载/保存的方案文件名（位于 SchemeService.SchemeDirectory 下）
+        public string CurrentSchemeFile { get; set; } = "";
+
+        // 当前方案显示名称
+        public string CurrentSchemeName { get; set; } = "";
+
+        // 当前工作参数相对已保存方案是否存在未保存修改
+        public bool SchemeDirty { get; set; } = false;
     }
 
     /// <summary>

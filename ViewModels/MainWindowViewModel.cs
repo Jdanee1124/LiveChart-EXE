@@ -19,29 +19,29 @@ namespace LineChart.ViewModels
     {
         // ========== 1. 线缆规格与质量公差 ==========
 
-        // 当前检测的线缆规格名称（默认“线缆”，对应按天存盘的 CSV 文件名）
+        // 当前检测的线缆规格名称（默认“网线”，对应按天存盘的 CSV 文件名）
         [ObservableProperty]
-        private string _chartTitle = "线缆";
+        private string _chartTitle = "网线";
 
         // Y 轴物理测量单位（默认“mm”，在左上角与右下角数值后展示）
         [ObservableProperty]
         private string _yUnit = "mm";
 
-        // 固定量程模式下的 Y 轴刻度最大值（默认 3000.0）
+        // 固定量程模式下的 Y 轴刻度最大值（默认 300.0）
         [ObservableProperty]
-        private double _yRangeMax = 3000.0;
+        private double _yRangeMax = 300.0;
 
-        // 上限超差报警红线阈值（默认 2500.0）
+        // 上限超差报警红线阈值（默认 250.0）
         [ObservableProperty]
-        private double _upperLimit = 2500.0;
+        private double _upperLimit = 250.0;
 
-        // 下限超差报警红线阈值（默认 500.0）
+        // 下限超差报警红线阈值（默认 50.0）
         [ObservableProperty]
-        private double _lowerLimit = 500.0;
+        private double _lowerLimit = 50.0;
 
-        // 工艺标准参考中位线（默认 1500.0，绿色辅助线）
+        // 工艺标准参考中位线（默认 150.0，绿色辅助线）
         [ObservableProperty]
-        private double _standardValue = 1500.0;
+        private double _standardValue = 150.0;
 
         // ========== 2. 状态反馈与指标统计 ==========
 
@@ -96,104 +96,21 @@ namespace LineChart.ViewModels
         /// </summary>
         private void LoadSavedConfig()
         {
+            var cfg = ConfigService.Load();
+            ApplyConfig(cfg);
+        }
+
+        /// <summary>
+        /// 将完整运行配置（方案参数 + 主题/封屏）应用到内存属性。
+        /// 初始化期间跳过自动存盘与方案脏标记，避免加载过程反过来覆盖磁盘文件。
+        /// </summary>
+        private void ApplyConfig(AppConfig cfg)
+        {
+            bool previousInitializing = _isInitializing;
             _isInitializing = true;
             try
             {
-                var cfg = ConfigService.Load();
-                if (!string.IsNullOrWhiteSpace(cfg.ChartTitle)) ChartTitle = cfg.ChartTitle;
-                if (!string.IsNullOrWhiteSpace(cfg.YUnit)) YUnit = cfg.YUnit;
-                if (cfg.YRangeMax > 0) YRangeMax = cfg.YRangeMax;
-                UpperLimit = cfg.UpperLimit;
-                StandardValue = cfg.StandardValue;
-                LowerLimit = cfg.LowerLimit;
-
-                if (!string.IsNullOrWhiteSpace(cfg.SelectedCommType) && CommTypes.Contains(cfg.SelectedCommType))
-                {
-                    SelectedCommType = cfg.SelectedCommType;
-                }
-
-                if (!string.IsNullOrWhiteSpace(cfg.ServerIp)) ServerIp = cfg.ServerIp;
-                if (cfg.ServerPort > 0) ServerPort = cfg.ServerPort;
-
-                if (!string.IsNullOrWhiteSpace(cfg.ClientTargetIp)) ClientTargetIp = cfg.ClientTargetIp;
-                if (cfg.ClientTargetPort > 0) ClientTargetPort = cfg.ClientTargetPort;
-
-                if (!string.IsNullOrWhiteSpace(cfg.SerialPortName)) SelectedSerialPort = cfg.SerialPortName;
-                if (cfg.SerialBaudRate > 0) SelectedBaudRate = cfg.SerialBaudRate;
-
-                // 还原 PLC 连接参数
-                if (!string.IsNullOrWhiteSpace(cfg.PlcType) && PlcTypes.Contains(cfg.PlcType))
-                {
-                    SelectedPlcType = cfg.PlcType;
-                }
-                if (!string.IsNullOrWhiteSpace(cfg.PlcConnectionMode) && PlcConnectionTypes.Contains(cfg.PlcConnectionMode))
-                {
-                    SelectedPlcConnectionType = cfg.PlcConnectionMode;
-                }
-                if (!string.IsNullOrWhiteSpace(cfg.PlcRole) && PlcRoles.Contains(cfg.PlcRole))
-                {
-                    SelectedPlcRole = cfg.PlcRole;
-                }
-                if (!string.IsNullOrWhiteSpace(cfg.PlcSerialPort)) PlcSerialPort = cfg.PlcSerialPort;
-                if (cfg.PlcBaudRate > 0) PlcBaudRate = cfg.PlcBaudRate;
-                if (!string.IsNullOrWhiteSpace(cfg.PlcIp)) PlcIp = cfg.PlcIp;
-                if (cfg.PlcPort is >= 1 and <= 65535) PlcPort = cfg.PlcPort;
-                if (cfg.PlcTimeout > 0) PlcTimeout = cfg.PlcTimeout;
-
-                // 还原对象数量（1~4）
-                if (cfg.CommObjectCount is >= 1 and <= 4) CommObjectCount = cfg.CommObjectCount;
-
-                // 还原 PLC 交互数量与各交互块的数据起始地址及内容页配置
-                if (cfg.PlcInteractionCount is >= 1 and <= 4) PlcInteractionCount = cfg.PlcInteractionCount;
-                RebuildPlcInteractionPoints();
-                if (cfg.PlcDataStartAddresses is { Count: > 0 })
-                {
-                    int count = Math.Min(cfg.PlcDataStartAddresses.Count, PlcInteractionPoints.Count);
-                    for (int i = 0; i < count; i++)
-                    {
-                        PlcInteractionPoints[i].DataStartAddress = cfg.PlcDataStartAddresses[i];
-                    }
-                }
-
-                if (cfg.PlcInteractionConfigs is { Count: > 0 })
-                {
-                    int count = Math.Min(cfg.PlcInteractionConfigs.Count, PlcInteractionPoints.Count);
-                    for (int i = 0; i < count; i++)
-                    {
-                        var item = cfg.PlcInteractionConfigs[i];
-                        var pt = PlcInteractionPoints[i];
-                        if (!string.IsNullOrWhiteSpace(item.Direction)) pt.Direction = item.Direction;
-                        if (item.ItemCount is >= 1 and <= 16) pt.ItemCount = item.ItemCount;
-                        if (!string.IsNullOrWhiteSpace(item.WriteTestValue)) pt.WriteTestValue = item.WriteTestValue;
-
-                        if (item.Fields is { Count: > 0 })
-                        {
-                            int fCount = Math.Min(item.Fields.Count, pt.Fields.Count);
-                            for (int j = 0; j < fCount; j++)
-                            {
-                                var src = item.Fields[j];
-                                var dst = pt.Fields[j];
-                                if (!string.IsNullOrWhiteSpace(src.Content))
-                                {
-                                    dst.Content = src.Content is "自定义" or "User|" ? "User:" : src.Content;
-                                }
-                                if (!string.IsNullOrWhiteSpace(src.CustomValue)) dst.CustomValue = src.CustomValue;
-                                if (!string.IsNullOrWhiteSpace(src.ValueType)) dst.ValueType = src.ValueType;
-                                if (!string.IsNullOrWhiteSpace(src.ByteLength)) dst.ByteLength = src.ByteLength;
-                                if (!string.IsNullOrWhiteSpace(src.Scale)) dst.Scale = src.Scale;
-                                if (!string.IsNullOrWhiteSpace(src.Offset)) dst.Offset = src.Offset;
-                            }
-                        }
-                    }
-                }
-
-                // 还原通讯内容页设置
-                if (!string.IsNullOrWhiteSpace(cfg.VisionSendTemplate)) VisionSendTemplate = cfg.VisionSendTemplate;
-                if (cfg.VisionLineEnding is "CRLF" or "LF" or "无") VisionLineEnding = cfg.VisionLineEnding;
-                AutoSendLimitsOnChange = cfg.AutoSendLimitsOnChange;
-                if (cfg.PlcSlaveId is >= 1 and <= 247) PlcSlaveId = cfg.PlcSlaveId;
-                if (cfg.PlcPollIntervalMs >= 50) PlcPollIntervalMs = cfg.PlcPollIntervalMs;
-                if (cfg.PlcAddressMode is "直接地址" or "台达D区(+4096)") PlcAddressMode = cfg.PlcAddressMode;
+                ApplySchemeConfigCore(cfg);
 
                 // 还原上次选择的界面主题
                 if (cfg.Theme is "Dark" or "Light") ThemeName = cfg.Theme;
@@ -201,15 +118,139 @@ namespace LineChart.ViewModels
                 // 还原单应用模式与“启动即封屏”开关（窗口打开后由 MainWindow 负责真正启用）
                 IsKioskMode = cfg.SingleAppMode;
                 KioskOnStartup = cfg.KioskOnStartup;
-
-                // 还原上次填写的唤起路径与“随程序启动打开”开关
-                if (!string.IsNullOrWhiteSpace(cfg.WakePath)) WakePath = cfg.WakePath;
-                WakeOnStartup = cfg.WakeOnStartup;
             }
             finally
             {
-                _isInitializing = false;
+                _isInitializing = previousInitializing;
             }
+        }
+
+        /// <summary>
+        /// 将方案四组参数（通讯连接、通讯内容、图表绘参、工具唤起）应用到内存属性。
+        /// 登录、主题、封屏与图表数据不在方案范围内，因此此方法不会触碰这些状态。
+        /// </summary>
+        private void ApplySchemeConfig(SchemeConfig cfg)
+        {
+            bool previousInitializing = _isInitializing;
+            _isInitializing = true;
+            try
+            {
+                ApplySchemeConfigCore(cfg);
+            }
+            finally
+            {
+                _isInitializing = previousInitializing;
+            }
+        }
+
+        /// <summary>
+        /// 方案参数统一应用核心：所有字段都按方案值落地，非法/缺失字段回退到安全默认值。
+        /// 调用方必须已设置 _isInitializing 保护标记。
+        /// </summary>
+        private void ApplySchemeConfigCore(SchemeConfig cfg)
+        {
+            // ========== 图表绘参 ==========
+            ChartTitle = string.IsNullOrWhiteSpace(cfg.ChartTitle) ? "网线" : cfg.ChartTitle;
+            YUnit = string.IsNullOrWhiteSpace(cfg.YUnit) ? "mm" : cfg.YUnit;
+            YRangeMax = cfg.YRangeMax > 0 ? cfg.YRangeMax : 300.0;
+            UpperLimit = cfg.UpperLimit;
+            StandardValue = cfg.StandardValue;
+            LowerLimit = cfg.LowerLimit;
+
+            // ========== 通讯连接：主通讯 ==========
+            SelectedCommType = !string.IsNullOrWhiteSpace(cfg.SelectedCommType) && CommTypes.Contains(cfg.SelectedCommType)
+                ? cfg.SelectedCommType
+                : CommTypes[0];
+
+            ServerIp = string.IsNullOrWhiteSpace(cfg.ServerIp) ? "127.0.0.1" : cfg.ServerIp;
+            ServerPort = cfg.ServerPort is >= 1 and <= 65535 ? cfg.ServerPort : 3000;
+
+            ClientTargetIp = string.IsNullOrWhiteSpace(cfg.ClientTargetIp) ? "127.0.0.1" : cfg.ClientTargetIp;
+            ClientTargetPort = cfg.ClientTargetPort is >= 1 and <= 65535 ? cfg.ClientTargetPort : 3000;
+
+            SelectedSerialPort = string.IsNullOrWhiteSpace(cfg.SerialPortName) ? "COM1" : cfg.SerialPortName;
+            SelectedBaudRate = cfg.SerialBaudRate > 0 ? cfg.SerialBaudRate : 9600;
+            CommObjectCount = cfg.CommObjectCount is >= 1 and <= 4 ? cfg.CommObjectCount : 1;
+
+            // ========== 通讯连接：PLC ==========
+            SelectedPlcType = !string.IsNullOrWhiteSpace(cfg.PlcType) && PlcTypes.Contains(cfg.PlcType)
+                ? cfg.PlcType
+                : "不使用";
+            SelectedPlcConnectionType = !string.IsNullOrWhiteSpace(cfg.PlcConnectionMode) && PlcConnectionTypes.Contains(cfg.PlcConnectionMode)
+                ? cfg.PlcConnectionMode
+                : "串口";
+            SelectedPlcRole = !string.IsNullOrWhiteSpace(cfg.PlcRole) && PlcRoles.Contains(cfg.PlcRole)
+                ? cfg.PlcRole
+                : "主站";
+            PlcSerialPort = string.IsNullOrWhiteSpace(cfg.PlcSerialPort) ? "COM1" : cfg.PlcSerialPort;
+            PlcBaudRate = cfg.PlcBaudRate > 0 ? cfg.PlcBaudRate : 9600;
+            PlcIp = string.IsNullOrWhiteSpace(cfg.PlcIp) ? "127.0.0.1" : cfg.PlcIp;
+            PlcPort = cfg.PlcPort is >= 1 and <= 65535 ? cfg.PlcPort : 502;
+            PlcTimeout = cfg.PlcTimeout > 0 ? cfg.PlcTimeout : 3000;
+
+            PlcInteractionCount = cfg.PlcInteractionCount is >= 1 and <= 4 ? cfg.PlcInteractionCount : 1;
+            // 重建交互行，先清零地址再按方案覆盖，避免方案缺字段时残留上一次的旧地址
+            RebuildPlcInteractionPoints();
+            foreach (var point in PlcInteractionPoints)
+            {
+                point.DataStartAddress = 0;
+            }
+            if (cfg.PlcDataStartAddresses is { Count: > 0 })
+            {
+                int count = Math.Min(cfg.PlcDataStartAddresses.Count, PlcInteractionPoints.Count);
+                for (int i = 0; i < count; i++)
+                {
+                    PlcInteractionPoints[i].DataStartAddress = cfg.PlcDataStartAddresses[i];
+                }
+            }
+
+            if (cfg.PlcInteractionConfigs is { Count: > 0 })
+            {
+                int count = Math.Min(cfg.PlcInteractionConfigs.Count, PlcInteractionPoints.Count);
+                for (int i = 0; i < count; i++)
+                {
+                    var item = cfg.PlcInteractionConfigs[i];
+                    if (item == null) continue;
+                    var pt = PlcInteractionPoints[i];
+                    if (!string.IsNullOrWhiteSpace(item.Direction)) pt.Direction = item.Direction;
+                    if (item.ItemCount is >= 1 and <= 16) pt.ItemCount = item.ItemCount;
+                    if (!string.IsNullOrWhiteSpace(item.WriteTestValue)) pt.WriteTestValue = item.WriteTestValue;
+
+                    if (item.Fields is { Count: > 0 })
+                    {
+                        int fieldCount = Math.Min(item.Fields.Count, pt.Fields.Count);
+                        for (int j = 0; j < fieldCount; j++)
+                        {
+                            var src = item.Fields[j];
+                            if (src == null) continue;
+                            var dst = pt.Fields[j];
+                            if (!string.IsNullOrWhiteSpace(src.Content))
+                            {
+                                dst.Content = src.Content is "自定义" or "User|" ? "User:" : src.Content;
+                            }
+                            if (!string.IsNullOrWhiteSpace(src.CustomValue)) dst.CustomValue = src.CustomValue;
+                            if (!string.IsNullOrWhiteSpace(src.ValueType)) dst.ValueType = src.ValueType;
+                            if (!string.IsNullOrWhiteSpace(src.ByteLength)) dst.ByteLength = src.ByteLength;
+                            if (!string.IsNullOrWhiteSpace(src.Scale)) dst.Scale = src.Scale;
+                            if (!string.IsNullOrWhiteSpace(src.Offset)) dst.Offset = src.Offset;
+                        }
+                    }
+                }
+            }
+
+            // ========== 通讯内容 ==========
+            VisionSendTemplate = string.IsNullOrWhiteSpace(cfg.VisionSendTemplate)
+                ? "SET,UP={Upper},LOW={Lower}"
+                : cfg.VisionSendTemplate;
+            VisionLineEnding = cfg.VisionLineEnding is "CRLF" or "LF" or "无" ? cfg.VisionLineEnding : "CRLF";
+            AutoSendLimitsOnChange = cfg.AutoSendLimitsOnChange;
+            PlcSlaveId = cfg.PlcSlaveId is >= 1 and <= 247 ? cfg.PlcSlaveId : 1;
+            PlcPollIntervalMs = cfg.PlcPollIntervalMs >= 50 ? cfg.PlcPollIntervalMs : 200;
+            PlcAddressMode = cfg.PlcAddressMode is "直接地址" or "台达D区(+4096)" ? cfg.PlcAddressMode : "直接地址";
+
+            // ========== 工具（唤起） ==========
+            WakePath = cfg.WakePath ?? "";
+            WakeOnStartup = cfg.WakeOnStartup;
         }
 
         /// <summary>
@@ -255,60 +296,91 @@ namespace LineChart.ViewModels
         /// </summary>
         private void SaveCurrentConfig()
         {
-            var cfg = new AppConfig
+            ConfigService.Save(BuildConfig());
+        }
+
+        /// <summary>
+        /// 仅抓取方案四组参数（用于方案文件另存/覆盖），不包含主题、封屏与方案指针
+        /// </summary>
+        private SchemeConfig BuildSchemeConfig()
+        {
+            var cfg = new SchemeConfig();
+            PopulateSchemeConfig(cfg);
+            return cfg;
+        }
+
+        /// <summary>
+        /// 抓取完整运行配置（方案参数 + 主题、封屏、方案指针）
+        /// </summary>
+        private AppConfig BuildConfig()
+        {
+            var cfg = new AppConfig();
+            PopulateSchemeConfig(cfg);
+            cfg.Theme = ThemeName;
+            cfg.SingleAppMode = IsKioskMode;
+            cfg.KioskOnStartup = KioskOnStartup;
+            return cfg;
+        }
+
+        /// <summary>
+        /// 从当前 ViewModel 属性填充方案参数子集（唯一映射来源，配置与方案文件共用）
+        /// </summary>
+        private void PopulateSchemeConfig(SchemeConfig cfg)
+        {
+            // 图表绘参
+            cfg.ChartTitle = ChartTitle;
+            cfg.YUnit = YUnit;
+            cfg.YRangeMax = YRangeMax;
+            cfg.UpperLimit = UpperLimit;
+            cfg.StandardValue = StandardValue;
+            cfg.LowerLimit = LowerLimit;
+
+            // 通讯连接
+            cfg.SelectedCommType = SelectedCommType;
+            cfg.ServerIp = ServerIp;
+            cfg.ServerPort = ServerPort;
+            cfg.ClientTargetIp = ClientTargetIp;
+            cfg.ClientTargetPort = ClientTargetPort;
+            cfg.SerialPortName = SelectedSerialPort;
+            cfg.SerialBaudRate = SelectedBaudRate;
+            cfg.CommObjectCount = CommObjectCount;
+            cfg.PlcType = SelectedPlcType;
+            cfg.PlcConnectionMode = SelectedPlcConnectionType;
+            cfg.PlcRole = SelectedPlcRole;
+            cfg.PlcSerialPort = PlcSerialPort;
+            cfg.PlcBaudRate = PlcBaudRate;
+            cfg.PlcIp = PlcIp;
+            cfg.PlcPort = PlcPort;
+            cfg.PlcTimeout = PlcTimeout;
+            cfg.PlcInteractionCount = PlcInteractionCount;
+            cfg.PlcDataStartAddresses = PlcInteractionPoints.Select(p => p.DataStartAddress).ToList();
+            cfg.PlcInteractionConfigs = PlcInteractionPoints.Select(p => new PlcInteractionConfigItem
             {
-                ChartTitle = this.ChartTitle,
-                YUnit = this.YUnit,
-                YRangeMax = this.YRangeMax,
-                UpperLimit = this.UpperLimit,
-                StandardValue = this.StandardValue,
-                LowerLimit = this.LowerLimit,
-                SelectedCommType = this.SelectedCommType,
-                ServerIp = this.ServerIp,
-                ServerPort = this.ServerPort,
-                ClientTargetIp = this.ClientTargetIp,
-                ClientTargetPort = this.ClientTargetPort,
-                SerialPortName = this.SelectedSerialPort,
-                SerialBaudRate = this.SelectedBaudRate,
-                CommObjectCount = this.CommObjectCount,
-                PlcType = this.SelectedPlcType,
-                PlcConnectionMode = this.SelectedPlcConnectionType,
-                PlcRole = this.SelectedPlcRole,
-                PlcSerialPort = this.PlcSerialPort,
-                PlcBaudRate = this.PlcBaudRate,
-                PlcIp = this.PlcIp,
-                PlcPort = this.PlcPort,
-                PlcTimeout = this.PlcTimeout,
-                PlcInteractionCount = this.PlcInteractionCount,
-                PlcDataStartAddresses = PlcInteractionPoints.Select(p => p.DataStartAddress).ToList(),
-                PlcInteractionConfigs = PlcInteractionPoints.Select(p => new PlcInteractionConfigItem
+                Direction = p.Direction,
+                ItemCount = p.ItemCount,
+                WriteTestValue = p.WriteTestValue,
+                Fields = p.Fields.Select(f => new PlcFieldConfigItem
                 {
-                    Direction = p.Direction,
-                    ItemCount = p.ItemCount,
-                    WriteTestValue = p.WriteTestValue,
-                    Fields = p.Fields.Select(f => new PlcFieldConfigItem
-                    {
-                        Content = f.Content,
-                        CustomValue = f.CustomValue,
-                        ValueType = f.ValueType,
-                        ByteLength = f.ByteLength,
-                        Scale = f.Scale,
-                        Offset = f.Offset
-                    }).ToList()
-                }).ToList(),
-                VisionSendTemplate = this.VisionSendTemplate,
-                VisionLineEnding = this.VisionLineEnding,
-                AutoSendLimitsOnChange = this.AutoSendLimitsOnChange,
-                PlcSlaveId = this.PlcSlaveId,
-                PlcPollIntervalMs = this.PlcPollIntervalMs,
-                PlcAddressMode = this.PlcAddressMode,
-                Theme = this.ThemeName,
-                SingleAppMode = this.IsKioskMode,
-                KioskOnStartup = this.KioskOnStartup,
-                WakePath = this.WakePath,
-                WakeOnStartup = this.WakeOnStartup
-            };
-            ConfigService.Save(cfg);
+                    Content = f.Content,
+                    CustomValue = f.CustomValue,
+                    ValueType = f.ValueType,
+                    ByteLength = f.ByteLength,
+                    Scale = f.Scale,
+                    Offset = f.Offset
+                }).ToList()
+            }).ToList();
+
+            // 通讯内容
+            cfg.VisionSendTemplate = VisionSendTemplate;
+            cfg.VisionLineEnding = VisionLineEnding;
+            cfg.AutoSendLimitsOnChange = AutoSendLimitsOnChange;
+            cfg.PlcSlaveId = PlcSlaveId;
+            cfg.PlcPollIntervalMs = PlcPollIntervalMs;
+            cfg.PlcAddressMode = PlcAddressMode;
+
+            // 工具（唤起）
+            cfg.WakePath = WakePath;
+            cfg.WakeOnStartup = WakeOnStartup;
         }
 
         /// <summary>

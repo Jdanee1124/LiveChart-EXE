@@ -7,30 +7,32 @@ using System.Text.Json;
 namespace LineChart.Services
 {
     /// <summary>
-    /// 应用程序运行与界面参数持久化数据模型（DTO）
-    /// 核心职责：充当“配方底稿”。
-    /// 将操作工在界面配置的所有公差、上限、下限、线缆型号、串口与IP参数集中收纳为纯粹的数据对象，
-    /// 准备序列化存储到本地硬盘的 config.json 文件中。
+    /// 方案参数子集（DTO）：通讯连接、通讯内容、图表绘参、工具唤起。
+    /// 方案文件只保存这一组参数；登录、主题、封屏、图表数据等运行现场信息不在其中。
     /// </summary>
-    public class AppConfig
+    public class SchemeConfig
     {
-        // 当前检测线缆型号规格名称（默认“线缆1”，对应生成的 CSV 文件命名）
+        // ========== 1. 图表绘参 ==========
+
+        // 当前检测线缆型号规格名称（默认“网线”，对应生成的 CSV 文件命名）
         public string ChartTitle { get; set; } = "网线";
 
         // Y 轴物理测量单位（默认“mm”，显示在坐标轴左上方）
         public string YUnit { get; set; } = "mm";
 
-        // 固定量程模式下的 Y 轴全量程最大值（默认 3000.0）
+        // 固定量程模式下的 Y 轴全量程最大值（默认 300.0）
         public double YRangeMax { get; set; } = 300.0;
 
-        // 质量控制上限红线阈值（默认 2500.0，超限预警）
+        // 质量控制上限红线阈值（默认 250.0，超限预警）
         public double UpperLimit { get; set; } = 250.0;
 
-        // 工艺标准参考基准线（默认 1500.0，绿色虚线）
+        // 工艺标准参考基准线（默认 150.0，绿色虚线）
         public double StandardValue { get; set; } = 150.0;
 
-        // 质量控制下限红线阈值（默认 500.0，低于此值不合格）
+        // 质量控制下限红线阈值（默认 50.0，低于此值不合格）
         public double LowerLimit { get; set; } = 50.0;
+
+        // ========== 2. 通讯连接 ==========
 
         // 当前选中的通信方式，共 4 种模式：
         // 1. "网络通讯 (服务端)" / 2. "网络通讯 (客户端)" / 3. "串口通讯" / 4. "不使用"
@@ -87,7 +89,10 @@ namespace LineChart.Services
         // 每个交互块的数据起始地址（按交互数量逐行对应）
         public List<int> PlcDataStartAddresses { get; set; } = new() { 0 };
 
-        // ========== 通讯内容页配置 ==========
+        // 交互 1~4 的详细读写配置
+        public List<PlcInteractionConfigItem> PlcInteractionConfigs { get; set; } = new();
+
+        // ========== 3. 通讯内容 ==========
 
         // 第一路（视觉/主通讯）下发上限/下限模板
         public string VisionSendTemplate { get; set; } = "SET,UP={Upper},LOW={Lower}";
@@ -107,9 +112,21 @@ namespace LineChart.Services
         // 第二路 PLC 地址映射模式（"直接地址" / "台达D区(+4096)"）
         public string PlcAddressMode { get; set; } = "直接地址";
 
-        // 交互 1~4 的详细读写配置
-        public List<PlcInteractionConfigItem> PlcInteractionConfigs { get; set; } = new();
+        // ========== 4. 工具（唤起） ==========
 
+        // 工具菜单「唤起」的目标路径：可以是文件夹、exe/文档，或 http(s) 网址
+        public string WakePath { get; set; } = "";
+
+        // 是否在本程序启动时自动唤起上面的目标
+        public bool WakeOnStartup { get; set; } = false;
+    }
+
+    /// <summary>
+    /// 应用程序运行与界面参数持久化数据模型（DTO）
+    /// 核心职责：充当“现场自动记忆底稿”，在 SchemeConfig 基础上额外包含主题、封屏等本机状态。
+    /// </summary>
+    public class AppConfig : SchemeConfig
+    {
         // 界面主题偏好（"Dark" 深色 / "Light" 浅色），下次启动时自动还原
         public string Theme { get; set; } = "Dark";
 
@@ -118,12 +135,6 @@ namespace LineChart.Services
 
         // 是否在软件每次启动时自动进入封屏锁定状态
         public bool KioskOnStartup { get; set; } = false;
-
-        // 工具菜单「唤起」的目标路径：可以是文件夹、exe/文档，或 http(s) 网址
-        public string WakePath { get; set; } = "";
-
-        // 是否在本程序启动时自动唤起上面的目标
-        public bool WakeOnStartup { get; set; } = false;
     }
 
     /// <summary>

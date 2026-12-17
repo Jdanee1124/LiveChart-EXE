@@ -71,6 +71,11 @@ namespace LineChart.ViewModels
         [ObservableProperty]
         private string _lastExportedFilePath = "";
 
+        partial void OnLastExportedFilePathChanged(string value)
+        {
+            OnPropertyChanged(nameof(HasExportedFile));
+        }
+
         public bool HasExportedFile => !string.IsNullOrWhiteSpace(LastExportedFilePath) && File.Exists(LastExportedFilePath);
 
         // 请求 MainWindow 加载/退出回放及导出 Excel（ViewModel 不直接持有图表控件）
@@ -104,7 +109,7 @@ namespace LineChart.ViewModels
             {
                 StatusMessage = CsvRecords.Count > 0
                     ? $"数据文件 {CsvRecords.Count} 个"
-                    : @"D:\MyData 下暂无数据文件";
+                    : $"{DataDirectory} 下暂无数据文件";
             }
 
             OnPropertyChanged(nameof(HasCsvRecords));

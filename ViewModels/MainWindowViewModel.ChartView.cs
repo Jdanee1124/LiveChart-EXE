@@ -18,8 +18,14 @@ namespace LineChart.ViewModels
         // 回调给 View 界面层（MainWindow）的图表操作事件通道
         public event Action? OnResetViewRequested;          // 点击复位视角时触发
         public event Action? OnClearDataRequested;          // 点击清空数据时触发
-        public event Action? OnToggleAutoYRequested;        // 切换微观聚焦/固定量程时触发
-        public event Action? OnToggleFollowRequested;       // 切换自动跟随时触发
+
+        // 图表“微观聚焦”开关当前状态（与 MyLiveChart.IsAutoYScale 双向同步，供菜单勾选态使用）
+        [ObservableProperty]
+        private bool _isAutoYScale = true;
+
+        // 图表“自动跟随最新数据”开关当前状态（与 MyLiveChart.IsFollowing 双向同步，供菜单勾选态使用）
+        [ObservableProperty]
+        private bool _isFollowing = true;
 
         /// <summary>
         /// 展开或收起“⚙️ 参数配置”抽屉面板
@@ -70,7 +76,7 @@ namespace LineChart.ViewModels
         [RelayCommand]
         public void ToggleAutoY()
         {
-            OnToggleAutoYRequested?.Invoke();
+            IsAutoYScale = !IsAutoYScale;
         }
 
         /// <summary>
@@ -79,7 +85,7 @@ namespace LineChart.ViewModels
         [RelayCommand]
         public void ToggleFollow()
         {
-            OnToggleFollowRequested?.Invoke();
+            IsFollowing = !IsFollowing;
         }
     }
 }

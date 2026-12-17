@@ -197,6 +197,7 @@ namespace LineChart.ViewModels
         partial void OnIsPlcPollingChanged(bool value)
         {
             OnPropertyChanged(nameof(PlcPollingButtonText));
+            OnPropertyChanged(nameof(CanTogglePlcPolling));
         }
 
         /// <summary>

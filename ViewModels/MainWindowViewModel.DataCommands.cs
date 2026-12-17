@@ -10,6 +10,9 @@ namespace LineChart.ViewModels
     /// </summary>
     public partial class MainWindowViewModel
     {
+        // 当前数据（CSV/导出/方案）存储目录，供界面与菜单统一展示
+        public string DataDirectory => CSVApi.SaveDirectory;
+
         /// <summary>
         /// 📊 查看数据命令：自动寻找当前工单对应的 CSV 文件，并调用 Windows 默认程序（如 Excel）打开
         /// </summary>
@@ -51,14 +54,14 @@ namespace LineChart.ViewModels
         }
 
         /// <summary>
-        /// 📂 打开目录命令：在 Windows 资源管理器中打开 D:\MyData 数据存盘文件夹
+        /// 📂 打开目录命令：在 Windows 资源管理器中打开当前数据存盘文件夹
         /// </summary>
         [RelayCommand]
         public void OpenFolder()
         {
             try
             {
-                string path = @"D:\MyData";
+                string path = DataDirectory;
                 if (!System.IO.Directory.Exists(path))
                 {
                     System.IO.Directory.CreateDirectory(path);
@@ -67,13 +70,15 @@ namespace LineChart.ViewModels
                 System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
                 {
                     FileName = "explorer.exe",
-                    Arguments = path,
+                    Arguments = $"\"{path}\"",
                     UseShellExecute = true
                 });
+                StatusMessage = $"已打开数据目录：{path}";
                 LogService.Info($"打开数据存储目录：{path}");
             }
             catch (Exception ex)
             {
+                StatusMessage = $"打开数据目录失败: {ex.Message}";
                 LogService.Error($"打开数据存储目录失败: {ex.Message}");
             }
         }

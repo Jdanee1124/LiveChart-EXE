@@ -544,29 +544,6 @@ namespace LineChart.Views
                     kioskVm.LaunchWakeTargetOnStartup();
                 }
 
-                // 菜单「登录」：切换到左侧登录页
-                var navLogin = this.FindControl<RadioButton>("NavLogin");
-                kioskVm.OnOpenLoginPageRequested += () =>
-                {
-                    Avalonia.Threading.Dispatcher.UIThread.Post(() =>
-                    {
-                        if (navLogin != null) navLogin.IsChecked = true;
-                    });
-                };
-
-                // 切到「查看数据」页时自动刷新磁盘上的数据文件列表
-                var navDataRecords = this.FindControl<RadioButton>("NavDataRecords");
-                if (navDataRecords != null)
-                {
-                    navDataRecords.IsCheckedChanged += (s, e) =>
-                    {
-                        if (navDataRecords.IsChecked == true)
-                        {
-                            kioskVm.RefreshCsvRecordsCommand.Execute(null);
-                        }
-                    };
-                }
-
                 // 文件菜单/快捷键的方案流程：新建 / 切换 / 另存
                 kioskVm.OnNewSchemeRequested += () =>
                 {
@@ -633,23 +610,6 @@ namespace LineChart.Views
                 _chartControl.ClearRequested += () =>
                 {
                     Avalonia.Threading.Dispatcher.UIThread.Post(ConfirmAndClearAsync);
-                };
-
-                // ========== 桥梁6：收到“微观聚焦 / 自动跟随”切换请求时 ==========
-                vm.OnToggleAutoYRequested += () =>
-                {
-                    Avalonia.Threading.Dispatcher.UIThread.Post(() =>
-                    {
-                        if (_chartControl != null) _chartControl.IsAutoYScale = !_chartControl.IsAutoYScale;
-                    });
-                };
-
-                vm.OnToggleFollowRequested += () =>
-                {
-                    Avalonia.Threading.Dispatcher.UIThread.Post(() =>
-                    {
-                        if (_chartControl != null) _chartControl.IsFollowing = !_chartControl.IsFollowing;
-                    });
                 };
 
                 // ========== 桥梁5：图表数据产生跳变刷新后的指标与超限统计联动 ==========

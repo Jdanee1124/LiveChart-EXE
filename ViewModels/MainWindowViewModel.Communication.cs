@@ -239,6 +239,8 @@ namespace LineChart.ViewModels
             OnPropertyChanged(nameof(CanEditPlcSerialFields));
             OnPropertyChanged(nameof(CanEditPlcIp));
             OnPropertyChanged(nameof(CanTogglePlc));
+            OnPropertyChanged(nameof(CanTogglePlcAndAuth));
+            OnPropertyChanged(nameof(PlcMenuActionText));
             UpdatePlcStatus();
         }
 
@@ -482,6 +484,7 @@ namespace LineChart.ViewModels
             OnPropertyChanged(nameof(IsNoneMode));
             OnPropertyChanged(nameof(CanToggleComm));
             OnPropertyChanged(nameof(CanToggleCommAndAuth));
+            OnPropertyChanged(nameof(CommMenuActionText));
 
             // 3. 刷新按钮文字和指示灯
             UpdateCommButtonAndBadge();

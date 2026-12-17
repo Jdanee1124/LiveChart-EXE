@@ -77,8 +77,13 @@ namespace LineChart.ViewModels
             ? $"{AuthService.CurrentUser}（{AuthService.CurrentRoleName}）"
             : "未登录";
 
-        // 菜单点「登录」时触发，由 MainWindow 切换到登录页
-        public event Action? OnOpenLoginPageRequested;
+        // 菜单“登录”/右上角未登录提示：展开参数面板并切换到登录页
+        [RelayCommand]
+        public void OpenLoginPage()
+        {
+            IsSettingsOpen = true;
+            SelectedNavPage = MainNavPage.Login;
+        }
 
         /// <summary>
         /// 统一刷新全部权限与角色展示属性
@@ -99,6 +104,7 @@ namespace LineChart.ViewModels
             OnPropertyChanged(nameof(CanToggleKiosk));
             OnPropertyChanged(nameof(CanLaunchExternal));
             OnPropertyChanged(nameof(CanManageOperators));
+            NotifyMenuAuthProperties();
 
             RefreshManagedUsers();
         }
@@ -222,16 +228,6 @@ namespace LineChart.ViewModels
                 NewAccountPassword = "";
                 AdminConfirmPassword = "";
             }
-        }
-
-        /// <summary>
-        /// 菜单「登录」：展开参数面板并切换到登录页
-        /// </summary>
-        [RelayCommand]
-        public void OpenLoginPage()
-        {
-            IsSettingsOpen = true;
-            OnOpenLoginPageRequested?.Invoke();
         }
     }
 }

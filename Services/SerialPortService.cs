@@ -1,7 +1,9 @@
 using System;
+using System.Collections.Generic;
 using System.IO.Ports;
 using System.Linq;
 using System.Text;
+using System.Threading;
 
 namespace LineChart.Services
 {
@@ -27,6 +29,12 @@ namespace LineChart.Services
         // 静默关闭标记：Open() 内部会先做一次资源清理关闭，
         // 此标记用于抑制这次内部关闭对外发出的“串口已关闭”假状态提示。
         private bool _suppressStatusNotification;
+
+        // 报文分行器：串口同样是字节流，DataReceived 触发时可能只读到半条报文，必须按行还原
+        private readonly LineFramer _framer = new();
+
+        // 残片延时兜底定时器（一次性触发，每次收到数据重新计时）
+        private Timer? _tailFlushTimer;
 
         // 当前选中的串口号（例如 COM1, COM2）
         public string PortName { get; set; } = "COM1";
@@ -151,19 +159,68 @@ namespace LineChart.Services
             {
                 // 校验硬件对象合法性
                 if (_serialPort == null || !_serialPort.IsOpen) return;
-                
+
                 // 将串口硬件缓冲区中现存的所有文本字符一次性读出
                 string text = _serialPort.ReadExisting();
-                if (!string.IsNullOrWhiteSpace(text))
+                if (string.IsNullOrEmpty(text)) return;
+
+                // 交给分行器取出本次已经完整的报文（半截数值先扣留，等后续数据补齐）
+                // 同一批读到的多条报文合并成一次事件，保持与改动前“一次读取一次事件”一致
+                List<string> lines = _framer.Append(text);
+                if (lines.Count > 0)
                 {
-                    // 裁剪掉首尾多余的换行空白符后，触发上层 DataReceived 事件将数据抛给 ViewModel
-                    DataReceived?.Invoke(text.Trim());
+                    EmitData(string.Join("\n", lines));
+                }
+
+                if (_framer.HasPending)
+                {
+                    ScheduleIdleFlush();
                 }
             }
             catch (Exception ex)
             {
                 LogService.Error($"串口数据接收异常: {ex.Message}");
             }
+        }
+
+        /// <summary>
+        /// 把一条完整报文抛给上层订阅者（空报文直接忽略，订阅者抛异常只记日志不影响接收）
+        /// </summary>
+        private void EmitData(string text)
+        {
+            if (string.IsNullOrWhiteSpace(text)) return;
+
+            try
+            {
+                DataReceived?.Invoke(text);
+            }
+            catch (Exception ex)
+            {
+                LogService.Error($"串口数据处理异常: {ex.Message}");
+            }
+        }
+
+        /// <summary>
+        /// 残片延时兜底：距离最后一次收到数据超过一个扣留周期后，把残片按一条完整报文发出。
+        /// 兼容“一条报文不带换行”的设备，避免残片被无限期扣留。
+        /// </summary>
+        private void ScheduleIdleFlush()
+        {
+            int dueMs = (int)LineFramer.IdleFlushTimeout.TotalMilliseconds + 20;
+
+            if (_tailFlushTimer == null)
+            {
+                _tailFlushTimer = new Timer(_ =>
+                {
+                    if (_framer.TryTakePendingIfIdle(out string tail))
+                    {
+                        EmitData(tail);
+                    }
+                }, null, Timeout.Infinite, Timeout.Infinite);
+            }
+
+            // 重新计时：期间又有新数据到达时，由新的计时接手
+            _tailFlushTimer.Change(dueMs, Timeout.Infinite);
         }
 
         /// <summary>
@@ -209,6 +266,19 @@ namespace LineChart.Services
             {
                 _serialPort = null;
 
+                // 停掉残片定时器：打开前的内部清理直接丢弃上一轮残留；
+                // 真实关闭则把还没发出的残片发完，保证不丢数
+                try { _tailFlushTimer?.Change(Timeout.Infinite, Timeout.Infinite); } catch { }
+
+                if (_suppressStatusNotification)
+                {
+                    _framer.Reset();
+                }
+                else if (_framer.TryTakePending(out string tail))
+                {
+                    EmitData(tail);
+                }
+
                 // 打开前的内部清理不对外发“已关闭”状态，避免界面和日志出现假记录
                 if (!_suppressStatusNotification)
                 {
@@ -228,6 +298,9 @@ namespace LineChart.Services
         public void Dispose()
         {
             Close();
+
+            try { _tailFlushTimer?.Dispose(); } catch { }
+            _tailFlushTimer = null;
         }
     }
 }

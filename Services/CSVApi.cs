@@ -30,6 +30,9 @@ namespace LineChart.Services
             new(StringComparer.OrdinalIgnoreCase);
         private static readonly object ScanCacheLock = new();
 
+        // 最近一次执行超期文件清理的日期：保证长期不关机时每天只清理一次，避免每批数据都扫描整个数据目录
+        private static DateTime _lastCleanupDate = DateTime.MinValue;
+
         // CSV 标准表头（支持新旧两个版本表头兼容读取）
         private const string CsvHeader = "工单,操作员,时间戳,实测值,标准值,上限,下限,总共,结果,超限点及所在米数";
         private const string LegacyCsvHeader = "工单,操作员,时间戳,实测值,标准值,上限,下限,总共";
@@ -129,6 +132,18 @@ namespace LineChart.Services
         public static void AppendPoints(string? workOrder, double standardValue, double upperLimit, double lowerLimit,
                                         IReadOnlyList<double> values, IReadOnlyList<DateTime> times)
         {
+            // 操作员在调用时刻确定：谁登录的就写谁，未登录写“未登录”，保证数据可追溯
+            string operatorName = AuthService.IsLoggedIn ? AuthService.CurrentUser : "未登录";
+            AppendPointsCore(workOrder, standardValue, upperLimit, lowerLimit, values, times, operatorName);
+        }
+
+        /// <summary>
+        /// 追加数据点的实际执行体：操作员由调用方显式传入。
+        /// 后台存盘队列在数据到达时就确定操作员，避免排队期间登录状态变化导致记录归属错误。
+        /// </summary>
+        internal static void AppendPointsCore(string? workOrder, double standardValue, double upperLimit, double lowerLimit,
+                                               IReadOnlyList<double> values, IReadOnlyList<DateTime> times, string operatorName)
+        {
             // 防呆校验：如果没有有效数据，直接返回
             if (values == null || values.Count == 0) return;
 
@@ -141,14 +156,13 @@ namespace LineChart.Services
                     Directory.CreateDirectory(dir);
                 }
 
-                // 2. 写入前顺便触发一次旧文件检查，自动清理 30 天前的历史归档文件
-                CleanUpOldFiles(dir);
+                // 2. 每天最多触发一次旧文件检查，自动清理 30 天前的历史归档文件
+                CleanUpOldFilesOncePerDay(dir);
 
                 // 3. 计算获取今天专属的 CSV 文件完整路径
                 string filePath = GetDailyCsvPath(workOrder);
 
-                // 4. 操作员：谁登录的就写谁，未登录写“未登录”，保证数据可追溯
-                string operatorName = AuthService.IsLoggedIn ? AuthService.CurrentUser : "未登录";
+                // 4. 工单文本兜底：空工单统一记为“未命名工单”
                 string orderText = string.IsNullOrWhiteSpace(workOrder) ? "未命名工单" : workOrder.Trim();
 
                 // 5. 进入独占线程锁
@@ -705,6 +719,23 @@ namespace LineChart.Services
         private static string NormalizeLine(string? line)
         {
             return string.IsNullOrEmpty(line) ? "" : line.Trim().TrimStart('\uFEFF');
+        }
+
+        /// <summary>
+        /// 每天最多清理一次超期旧文件：避免每批数据都扫描整个数据目录
+        /// </summary>
+        /// <param name="path">数据保存的主目录路径</param>
+        private static void CleanUpOldFilesOncePerDay(string path)
+        {
+            if (_lastCleanupDate == DateTime.Today) return;
+
+            lock (ScanCacheLock)
+            {
+                if (_lastCleanupDate == DateTime.Today) return;
+                _lastCleanupDate = DateTime.Today;
+            }
+
+            CleanUpOldFiles(path);
         }
 
         /// <summary>

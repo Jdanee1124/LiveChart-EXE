@@ -312,6 +312,9 @@ namespace LineChart.ViewModels
                 _isApplyingChartParams = false;
             }
 
+            // 整批参数已全部生效，统一写一次配置（避免逐字段各写一次）
+            SaveCurrentConfig();
+
             SyncChartParamsDrafts();
             NotifyChartParamsComputedChanged();
 

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Net.Sockets;
 using System.Text;
@@ -150,6 +151,10 @@ namespace LineChart.Services
         {
             // 准备 8KB 高速接收字节缓冲区
             byte[] buffer = new byte[8192];
+
+            // 本次连接的报文分行器：TCP 是字节流，读到的一段可能不完整，必须按行还原成完整报文
+            var framer = new LineFramer();
+
             using var stream = client.GetStream();
 
             // 只要网线连着且服务未停，循环读取
@@ -192,21 +197,67 @@ namespace LineChart.Services
                     break;
                 }
 
-                // 将接收到的字节转换为 UTF-8 文本
+                // 将接收到的字节转换为 UTF-8 文本，再交给分行器取出本次已经完整的报文
+                // 同一批读到的多条报文合并成一次事件，保持与改动前“一次读取一次事件”一致
                 string text = Encoding.UTF8.GetString(buffer, 0, bytesRead);
-                if (!string.IsNullOrWhiteSpace(text))
+                List<string> lines = framer.Append(text);
+                if (lines.Count > 0)
                 {
-                    try
-                    {
-                        // 抛给上层业务订阅者处理
-                        DataReceived?.Invoke(text.Trim());
-                    }
-                    catch (Exception ex)
-                    {
-                        LogService.Error($"客户端数据处理异常: {ex.Message}");
-                    }
+                    EmitData(string.Join("\n", lines));
+                }
+
+                // 末尾还扣着半截数值：安排一次延时兜底，超时仍无新数据就按完整报文发出
+                if (framer.HasPending)
+                {
+                    ScheduleIdleFlush(framer, token);
                 }
             }
+
+            // 循环退出（对端断开或主动停止）：把扣留中的残片按一条报文发出，避免丢掉最后发出的数据
+            if (framer.TryTakePending(out string tail))
+            {
+                EmitData(tail);
+            }
+        }
+
+        /// <summary>
+        /// 把一条完整报文抛给上层订阅者（空报文直接忽略，订阅者抛异常只记日志不影响接收循环）
+        /// </summary>
+        private void EmitData(string text)
+        {
+            if (string.IsNullOrWhiteSpace(text)) return;
+
+            try
+            {
+                DataReceived?.Invoke(text);
+            }
+            catch (Exception ex)
+            {
+                LogService.Error($"客户端数据处理异常: {ex.Message}");
+            }
+        }
+
+        /// <summary>
+        /// 残片延时兜底：等待一个扣留周期后，若期间没有新数据到达，就把残片按一条完整报文发出
+        /// </summary>
+        private void ScheduleIdleFlush(LineFramer framer, CancellationToken token)
+        {
+            _ = Task.Run(async () =>
+            {
+                try
+                {
+                    await Task.Delay(LineFramer.IdleFlushTimeout + TimeSpan.FromMilliseconds(20), token);
+                }
+                catch (OperationCanceledException)
+                {
+                    return;
+                }
+
+                if (framer.TryTakePendingIfIdle(out string tail))
+                {
+                    EmitData(tail);
+                }
+            }, token);
         }
 
         /// <summary>

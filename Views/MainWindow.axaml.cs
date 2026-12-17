@@ -105,6 +105,26 @@ namespace LineChart.Views
             base.OnClosing(e);
         }
 
+        /// <summary>
+        /// 窗口已关闭：统一释放通讯、PLC 与封屏按键屏蔽，并写完后台存盘队列与延迟保存的配置。
+        /// 不做这一步时，程序退出后队列里尚未写出的测量数据会丢失。
+        /// </summary>
+        protected override void OnClosed(EventArgs e)
+        {
+            base.OnClosed(e);
+
+            if (DataContext is not MainWindowViewModel vm) return;
+
+            try
+            {
+                vm.Shutdown();
+            }
+            catch (Exception ex)
+            {
+                LogService.Error($"退出收尾异常: {ex.Message}");
+            }
+        }
+
         private async void ConfirmAndCloseAsync()
         {
             if (_closeDialogOpen) return;
@@ -633,14 +653,9 @@ namespace LineChart.Views
                 // 当通信线程收到下位机传来的数据字符串时，触发此事件
                 vm.OnDataReceived += data =>
                 {
-                    // 【线程安全跨线程调度】：网口和串口运行在后台独立线程中，
-                    // Windows 严禁非 UI 线程直接触碰界面控件；
-                    // 必须通过 Dispatcher.UIThread.Post 将数据安全封送至主 UI 线程排队消费。
-                    Avalonia.Threading.Dispatcher.UIThread.Post(() =>
-                    {
-                        // 将数据字符串塞入图表的 DataInput 属性，触发实时折线动态绘制与存盘
-                        _chartControl.DataInput = data;
-                    });
+                    // 该事件由 ViewModel 在界面线程上触发（HandleIncomingData 已完成封送），
+                    // 且 DataInput 自身也做了跨线程保护，这里无需再排一次队
+                    _chartControl.DataInput = data;
                 };
 
                 // ========== 桥梁2：用户点击顶部“复位视角”按钮时 ==========

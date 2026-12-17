@@ -148,7 +148,7 @@ namespace LineChart.ViewModels
         {
             if (_isInitializing) return;
             if (!SchemeDirty) SchemeDirty = true;
-            SaveCurrentConfig();
+            ScheduleConfigSave();
         }
 
         /// <summary>
@@ -158,7 +158,7 @@ namespace LineChart.ViewModels
         {
             if (_isInitializing) return;
             if (!SchemeDirty) SchemeDirty = true;
-            SaveCurrentConfig();
+            ScheduleConfigSave();
         }
 
         // ========== PLC 连接状态与启停（由 NModbus 独占管理底层链路） ==========
@@ -502,7 +502,7 @@ namespace LineChart.ViewModels
             // 5. 将用户的最新模式选择存盘记忆
             if (!_isInitializing)
             {
-                SaveCurrentConfig();
+                ScheduleConfigSave();
             }
 
             // 6. 记录模式切换操作

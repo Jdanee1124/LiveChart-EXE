@@ -258,6 +258,17 @@ namespace LineChart.Controls
             }
         }
 
+        // ========== 6. 数据到达重绘节流 ==========
+
+        // 数据到达触发的重绘间隔：无论数据多快，界面每秒最多重绘约 30 次
+        private const int DataRedrawIntervalMs = 33;
+
+        // 一次性定时器：把同一时间片内到达的多批数据合并成一次重绘
+        private readonly DispatcherTimer _dataRedrawTimer;
+
+        // 是否已经安排过一次重绘（避免重复排队）
+        private bool _dataRedrawScheduled;
+
         /// <summary>
         /// 折线图控件构造函数
         /// </summary>
@@ -266,6 +277,36 @@ namespace LineChart.Controls
             InitializeComponent();
             // 监听窗口尺寸变化事件：当用户拉大/拉小窗口时，自适应触发重绘重新排版
             this.SizeChanged += (s, e) => RedrawChart();
+
+            // 数据到达的重绘走节流定时器；鼠标拖拽、滚轮缩放等用户操作仍然即时重绘
+            // 定时器在第一次触发时立即停止（见 OnDataRedrawTick），因此实际只触发一次
+            _dataRedrawTimer = new DispatcherTimer(
+                TimeSpan.FromMilliseconds(DataRedrawIntervalMs),
+                DispatcherPriority.Background,
+                OnDataRedrawTick);
+        }
+
+        /// <summary>
+        /// 安排一次合并重绘：已安排则不再重复排队，到点后统一重绘并通知上层刷新指标
+        /// </summary>
+        private void ScheduleDataRedraw()
+        {
+            if (_dataRedrawScheduled) return;
+
+            _dataRedrawScheduled = true;
+            _dataRedrawTimer.Start();
+        }
+
+        /// <summary>
+        /// 合并重绘到点：重绘一次并通知上层刷新指标统计
+        /// </summary>
+        private void OnDataRedrawTick(object? sender, EventArgs e)
+        {
+            _dataRedrawTimer.Stop();
+            _dataRedrawScheduled = false;
+
+            RedrawChart();
+            DataUpdated?.Invoke();
         }
 
         /// <summary>
@@ -334,7 +375,9 @@ namespace LineChart.Controls
                     return;
                 }
                 SetAndRaise(DataInputProperty, ref dataInput, value);
-                UpdateChart(value);
+
+                // 此时已在界面线程上，直接处理，不再多排一次队
+                UpdateChartCore(value);
             }
         }
 
@@ -632,115 +675,119 @@ namespace LineChart.Controls
         }
 
         /// <summary>
-        /// 核心数据解析与流式吞吐流水线
-        /// 接收外部传入的任意格式字符串，如 "30.125"、"12.3, 45.6\n78.9"
-        /// 具备多值解析、时间锚定、实时写盘、10万点滑动窗口切除与黄金视口吸附。
+        /// 数据入口（任意线程可调用）：把数据封送到界面线程后交给 <see cref="UpdateChartCore"/> 处理
         /// </summary>
         private void UpdateChart(object rawInput)
         {
-            Dispatcher.UIThread.Post(() =>
+            Dispatcher.UIThread.Post(() => UpdateChartCore(rawInput));
+        }
+
+        /// <summary>
+        /// 核心数据解析与流式吞吐流水线（必须在界面线程上执行）
+        /// 接收外部传入的任意格式字符串，如 "30.125"、"12.3, 45.6\n78.9"
+        /// 具备多值解析、时间锚定、存盘入队、10万点滑动窗口切除与黄金视口吸附。
+        /// </summary>
+        private void UpdateChartCore(object rawInput)
+        {
+            try
             {
-                try
+                if (rawInput == null) return;
+                string currentStr = rawInput.ToString() ?? "";
+                if (string.IsNullOrWhiteSpace(currentStr)) return;
+
+                // 1. 全局多符号拆分：兼容逗号、分号、空格、Tab制表符以及换行符
+                var parts = currentStr.Split(new[] { ',', ';', ' ', '\t', '\n', '\r' }, StringSplitOptions.RemoveEmptyEntries);
+                var newValues = new List<double>();
+                foreach (var part in parts)
                 {
-                    if (rawInput == null) return;
-                    string currentStr = rawInput.ToString() ?? "";
-                    if (string.IsNullOrWhiteSpace(currentStr)) return;
-
-                    // 1. 全局多符号拆分：兼容逗号、分号、空格、Tab制表符以及换行符
-                    var parts = currentStr.Split(new[] { ',', ';', ' ', '\t', '\n', '\r' }, StringSplitOptions.RemoveEmptyEntries);
-                    var newValues = new List<double>();
-                    foreach (var part in parts)
+                    // 优先以不变区域文化解析浮点数（防止某些欧洲操作系统逗号当小数点的Bug）
+                    if (double.TryParse(part.Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double d) ||
+                        double.TryParse(part.Trim(), out d))
                     {
-                        // 优先以不变区域文化解析浮点数（防止某些欧洲操作系统逗号当小数点的Bug）
-                        if (double.TryParse(part.Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double d) ||
-                            double.TryParse(part.Trim(), out d))
-                        {
-                            newValues.Add(d);
-                        }
+                        newValues.Add(d);
                     }
-
-                    if (newValues.Count == 0)
-                    {
-                        // 无法解析为数字：30 秒内只记录一次，避免异常数据流把日志刷爆
-                        if (DateTime.Now - _lastInvalidDataLog > TimeSpan.FromSeconds(30))
-                        {
-                            _lastInvalidDataLog = DateTime.Now;
-                            string preview = currentStr.Length > 80 ? currentStr.Substring(0, 80) + "..." : currentStr;
-                            LogService.Warn($"收到无法解析的数据（已忽略）: {preview}");
-                        }
-                        return;
-                    }
-
-                    // 2. 为本次进入的每一个数值打上毫秒级的到达时间戳，并同步维护实时 OK/NG 与超限点统计
-                    var incomingTimes = new List<DateTime>();
-                    foreach (var val in newValues)
-                    {
-                        var t = DateTime.Now;
-                        _valueBuffer.Add(val);
-                        _timeBuffer.Add(t);
-                        incomingTimes.Add(t);
-
-                        _liveSum += val;
-                        _liveRunningTotal += val;
-                        _livePointSerial++;
-                        _totalBuffer.Add(_liveRunningTotal);
-
-                        bool isNg = val > UpperLimit || val < LowerLimit;
-                        _isNgBuffer.Add(isNg);
-                        if (isNg)
-                        {
-                            _liveNgCount++;
-                            string dir = val > UpperLimit ? "超上限" : "超下限";
-                            _liveExceedPoints.Add(new ExceedPointRecord(_livePointSerial, val, _liveRunningTotal, t, dir));
-                        }
-                        else
-                        {
-                            _liveOkCount++;
-                        }
-                    }
-
-                    // 2.1 上下限超差报警检测：仅在“进入报警 / 恢复正常”的瞬间落日志
-                    CheckAlarm(newValues);
-
-                    // 3. 【核心第一步】：数据先安全落盘追加写入工单 CSV 文件中，保证 0 漏点
-                    CSVApi.AppendPoints(ChartTitle, StandardValue, UpperLimit, LowerLimit, newValues, incomingTimes);
-
-                    // 4. 【内存防爆保护】：采用 FIFO（先进先出）队列滑动窗口（保持 <= 10 万点）
-                    if (_valueBuffer.Count > 100000)
-                    {
-                        int removeCount = _valueBuffer.Count - 100000;
-                        for (int k = 0; k < removeCount; k++)
-                        {
-                            _liveSum -= _valueBuffer[k];
-                            if (_isNgBuffer[k]) _liveNgCount = Math.Max(0, _liveNgCount - 1);
-                            else _liveOkCount = Math.Max(0, _liveOkCount - 1);
-                        }
-                        _valueBuffer.RemoveRange(0, removeCount);
-                        _timeBuffer.RemoveRange(0, removeCount);
-                        _totalBuffer.RemoveRange(0, removeCount);
-                        _isNgBuffer.RemoveRange(0, removeCount);
-                        if (_liveExceedPoints.Count > 5000)
-                        {
-                            _liveExceedPoints.RemoveRange(0, _liveExceedPoints.Count - 5000);
-                        }
-                    }
-
-                    // 5. 如果处于跟随模式，且用户没有按住鼠标拖拽，自动平移视口追随最新数据
-                    if (!_isDragging && _isFollowing)
-                    {
-                        UpdateFollowPanX();
-                    }
-
-                    // 6. 执行界面重绘
-                    RedrawChart();
-                    // 7. 通知上层业务刷新指标统计
-                    DataUpdated?.Invoke();
                 }
-                catch (Exception ex)
+
+                if (newValues.Count == 0)
                 {
-                    LogService.Error($"图表数据处理异常: {ex.Message}");
+                    // 无法解析为数字：30 秒内只记录一次，避免异常数据流把日志刷爆
+                    if (DateTime.Now - _lastInvalidDataLog > TimeSpan.FromSeconds(30))
+                    {
+                        _lastInvalidDataLog = DateTime.Now;
+                        string preview = currentStr.Length > 80 ? currentStr.Substring(0, 80) + "..." : currentStr;
+                        LogService.Warn($"收到无法解析的数据（已忽略）: {preview}");
+                    }
+                    return;
                 }
-            });
+
+                // 2. 为本次进入的每一个数值打上毫秒级的到达时间戳，并同步维护实时 OK/NG 与超限点统计
+                var incomingTimes = new List<DateTime>();
+                foreach (var val in newValues)
+                {
+                    var t = DateTime.Now;
+                    _valueBuffer.Add(val);
+                    _timeBuffer.Add(t);
+                    incomingTimes.Add(t);
+
+                    _liveSum += val;
+                    _liveRunningTotal += val;
+                    _livePointSerial++;
+                    _totalBuffer.Add(_liveRunningTotal);
+
+                    bool isNg = val > UpperLimit || val < LowerLimit;
+                    _isNgBuffer.Add(isNg);
+                    if (isNg)
+                    {
+                        _liveNgCount++;
+                        string dir = val > UpperLimit ? "超上限" : "超下限";
+                        _liveExceedPoints.Add(new ExceedPointRecord(_livePointSerial, val, _liveRunningTotal, t, dir));
+                    }
+                    else
+                    {
+                        _liveOkCount++;
+                    }
+                }
+
+                // 2.1 上下限超差报警检测：仅在“进入报警 / 恢复正常”的瞬间落日志
+                CheckAlarm(newValues);
+
+                // 3. 【核心第一步】：数据交给后台存盘队列，由后台线程写入工单 CSV 文件，保证 0 漏点且不阻塞界面
+                //    入队后 newValues / incomingTimes 的所有权转交给队列，本方法不再修改它们
+                CsvBackgroundWriter.Enqueue(ChartTitle, StandardValue, UpperLimit, LowerLimit, newValues, incomingTimes);
+
+                // 4. 【内存防爆保护】：采用 FIFO（先进先出）队列滑动窗口（保持 <= 10 万点）
+                if (_valueBuffer.Count > 100000)
+                {
+                    int removeCount = _valueBuffer.Count - 100000;
+                    for (int k = 0; k < removeCount; k++)
+                    {
+                        _liveSum -= _valueBuffer[k];
+                        if (_isNgBuffer[k]) _liveNgCount = Math.Max(0, _liveNgCount - 1);
+                        else _liveOkCount = Math.Max(0, _liveOkCount - 1);
+                    }
+                    _valueBuffer.RemoveRange(0, removeCount);
+                    _timeBuffer.RemoveRange(0, removeCount);
+                    _totalBuffer.RemoveRange(0, removeCount);
+                    _isNgBuffer.RemoveRange(0, removeCount);
+                    if (_liveExceedPoints.Count > 5000)
+                    {
+                        _liveExceedPoints.RemoveRange(0, _liveExceedPoints.Count - 5000);
+                    }
+                }
+
+                // 5. 如果处于跟随模式，且用户没有按住鼠标拖拽，自动平移视口追随最新数据
+                if (!_isDragging && _isFollowing)
+                {
+                    UpdateFollowPanX();
+                }
+
+                // 6. 合并重绘：无论数据多快，界面每秒最多重绘约 30 次；重绘时一并通知上层刷新指标统计
+                ScheduleDataRedraw();
+            }
+            catch (Exception ex)
+            {
+                LogService.Error($"图表数据处理异常: {ex.Message}");
+            }
         }
 
         /// <summary>

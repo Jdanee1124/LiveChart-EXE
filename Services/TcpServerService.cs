@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.IO;
 using System.Net;
 using System.Net.Sockets;
@@ -145,6 +146,10 @@ namespace LineChart.Services
         {
             // 分配 8KB 临时内存接收数据包
             byte[] buffer = new byte[8192];
+
+            // 每个连接独立的报文分行器：TCP 是字节流，读到的一段可能不完整，必须按行还原成完整报文
+            var framer = new LineFramer();
+
             using (client)
             using (var stream = client.GetStream())
             using (var writeLock = new SemaphoreSlim(1, 1))
@@ -161,19 +166,19 @@ namespace LineChart.Services
                             int bytesRead = await stream.ReadAsync(buffer, 0, buffer.Length, token);
                             if (bytesRead == 0) break; // 读取到 0 字节代表对端已主动挂断
 
-                            // 将收到的字节流还原为文本
+                            // 将收到的字节流还原为文本，再交给分行器取出本次已经完整的报文
+                            // 同一批读到的多条报文合并成一次事件，保持与改动前“一次读取一次事件”一致
                             string text = Encoding.UTF8.GetString(buffer, 0, bytesRead);
-                            if (!string.IsNullOrWhiteSpace(text))
+                            List<string> lines = framer.Append(text);
+                            if (lines.Count > 0)
                             {
-                                try
-                                {
-                                    // 抛给订阅事件，进入折线图实时绘制通道
-                                    DataReceived?.Invoke(text.Trim());
-                                }
-                                catch (Exception ex)
-                                {
-                                    LogService.Error($"数据处理异常: {ex.Message}");
-                                }
+                                EmitData(string.Join("\n", lines), remoteEp);
+                            }
+
+                            // 末尾还扣着半截数值：安排一次延时兜底，超时仍无新数据就按完整报文发出
+                            if (framer.HasPending)
+                            {
+                                ScheduleIdleFlush(framer, remoteEp, token);
                             }
                         }
                         catch (OperationCanceledException)
@@ -189,6 +194,12 @@ namespace LineChart.Services
                 }
                 finally
                 {
+                    // 连接结束：把扣留中的残片按一条报文发出，避免丢掉对端最后发出的数据
+                    if (framer.TryTakePending(out string tail))
+                    {
+                        EmitData(tail, remoteEp);
+                    }
+
                     _clientStreams.TryRemove(clientId, out _);
                 }
             }
@@ -211,6 +222,47 @@ namespace LineChart.Services
                     StatusChanged?.Invoke($"客户端已断开 [{remoteEp}]，等待重新连接...", false);
                 }
             }
+        }
+
+        /// <summary>
+        /// 把一条完整报文抛给上层订阅者（空报文直接忽略，订阅者抛异常只记日志不影响接收循环）
+        /// </summary>
+        private void EmitData(string text, string remoteEp)
+        {
+            if (string.IsNullOrWhiteSpace(text)) return;
+
+            try
+            {
+                DataReceived?.Invoke(text);
+            }
+            catch (Exception ex)
+            {
+                LogService.Error($"数据处理异常 [{remoteEp}]: {ex.Message}");
+            }
+        }
+
+        /// <summary>
+        /// 残片延时兜底：等待一个扣留周期后，若期间没有新数据到达，就把残片按一条完整报文发出。
+        /// 每次扣留都会重新安排，因此连续到达的数据只会由最后一次安排负责发出。
+        /// </summary>
+        private void ScheduleIdleFlush(LineFramer framer, string remoteEp, CancellationToken token)
+        {
+            _ = Task.Run(async () =>
+            {
+                try
+                {
+                    await Task.Delay(LineFramer.IdleFlushTimeout + TimeSpan.FromMilliseconds(20), token);
+                }
+                catch (OperationCanceledException)
+                {
+                    return;
+                }
+
+                if (framer.TryTakePendingIfIdle(out string tail))
+                {
+                    EmitData(tail, remoteEp);
+                }
+            }, token);
         }
 
         /// <summary>

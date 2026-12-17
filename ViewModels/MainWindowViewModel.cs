@@ -1,3 +1,4 @@
+using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using LineChart.Services;
 using System;
@@ -67,11 +68,25 @@ namespace LineChart.ViewModels
         // 在软件刚开机从 JSON 加载参数时设为 true，防止开机瞬间触发重复存盘与伪操作日志
         private bool _isInitializing = false;
 
+        // 配置延迟保存计时器（一次性触发，参数变化时重新计时）：
+        // 停止输入 600 毫秒后才写一次 config.json，避免每敲一个字符就完整重写一次配置文件
+        private readonly DispatcherTimer _configSaveTimer;
+
+        // 程序退出收尾是否已执行（重复调用只生效一次）
+        private bool _isShutdown;
+
         /// <summary>
         /// ViewModel 构造函数：开机流水线配置
         /// </summary>
         public MainWindowViewModel()
         {
+            // 0. 初始化配置延迟保存计时器（必须在挂载属性监听之前完成）
+            //    定时器在第一次触发时立即停止（见 OnConfigSaveTimerTick），因此实际只触发一次
+            _configSaveTimer = new DispatcherTimer(
+                TimeSpan.FromMilliseconds(600),
+                DispatcherPriority.Background,
+                OnConfigSaveTimerTick);
+
             // 1. 物理探测本机存在的串口硬件，填充下拉列表
             RefreshSerialPortsList();
 
@@ -283,10 +298,13 @@ namespace LineChart.ViewModels
                 SchemeDirty = true;
             }
 
+            // 图表绘参整批应用期间不逐字段写盘，由 ApplyChartParams 在整批应用完成后统一写一次
+            if (_isApplyingChartParams) return;
+
             if (isSchemeProperty
                 || e.PropertyName is nameof(ThemeName) or nameof(IsKioskMode) or nameof(KioskOnStartup))
             {
-                SaveCurrentConfig();
+                ScheduleConfigSave();
             }
         }
 
@@ -317,6 +335,27 @@ namespace LineChart.ViewModels
         private void SaveCurrentConfig()
         {
             ConfigService.Save(BuildConfig());
+        }
+
+        /// <summary>
+        /// 推迟保存配置：停止输入 600 毫秒后才真正写盘，连续输入只写一次。
+        /// 适用于打字、选择下拉项等过程中触发的保存；方案保存与退出收尾仍直接调用 SaveCurrentConfig。
+        /// </summary>
+        private void ScheduleConfigSave()
+        {
+            if (_isShutdown) return;
+
+            _configSaveTimer.Stop();
+            _configSaveTimer.Start();
+        }
+
+        /// <summary>
+        /// 延迟保存到点：先停表再写盘，保证一次安排只写一次
+        /// </summary>
+        private void OnConfigSaveTimerTick(object? sender, EventArgs e)
+        {
+            _configSaveTimer.Stop();
+            SaveCurrentConfig();
         }
 
         /// <summary>
@@ -433,6 +472,46 @@ namespace LineChart.ViewModels
             LatestValueText = latest.ToString("F3") + " " + YUnit;
             AverageValueText = avg.ToString("F3") + " " + YUnit;
             TotalPoints = count;
+        }
+
+        /// <summary>
+        /// 程序退出统一收尾：停止通讯与 PLC、解除封屏按键屏蔽、写完延迟保存的配置与后台存盘队列。
+        /// 由主窗口在关闭时调用；重复调用只生效一次。
+        /// </summary>
+        public void Shutdown()
+        {
+            if (_isShutdown) return;
+            _isShutdown = true;
+
+            // 1. 停止全部主通讯与 PLC（StopPlcConnection 内部已包含停止 PLC 后台轮询）
+            try { StopAllCommunications(); }
+            catch (Exception ex) { LogService.Error($"退出时停止通讯异常: {ex.Message}"); }
+
+            try { StopPlcConnection(); }
+            catch (Exception ex) { LogService.Error($"退出时断开 PLC 异常: {ex.Message}"); }
+
+            // 2. 解除单应用模式的系统按键屏蔽（进程退出时系统也会回收，这里显式还原）
+            try { KioskService.Disable(); }
+            catch (Exception ex) { LogService.Error($"退出时解除按键屏蔽异常: {ex.Message}"); }
+
+            // 3. 把延迟保存还没写出去的配置立即写一次
+            try
+            {
+                _configSaveTimer.Stop();
+                SaveCurrentConfig();
+            }
+            catch (Exception ex) { LogService.Error($"退出时保存配置异常: {ex.Message}"); }
+
+            // 4. 等待后台存盘队列写完，避免丢失最后几批测量数据
+            if (!CsvBackgroundWriter.Complete(TimeSpan.FromSeconds(5)))
+            {
+                LogService.Warn("程序退出：后台存盘队列未能在 5 秒内写完");
+            }
+
+            // 5. 解除属性监听，避免收尾过程中再触发保存
+            this.PropertyChanged -= OnSettingPropertyChanged;
+
+            LogService.Info("程序退出收尾完成：通讯/PLC/按键屏蔽已释放，配置与存盘已写完");
         }
     }
 }

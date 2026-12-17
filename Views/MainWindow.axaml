@@ -735,21 +735,21 @@
                                         <StackPanel Orientation="Vertical" Spacing="10">
                                             <StackPanel Orientation="Vertical" Spacing="4">
                                                 <TextBlock Classes="label" Text="用户名"/>
-                                                <TextBox Classes="param" Text="{Binding LoginUserName, Mode=TwoWay}"
+                                                <TextBox x:Name="LoginUserNameBox" Classes="param" Text="{Binding LoginUserName, Mode=TwoWay}"
                                                          PlaceholderText="worker / admin"/>
                                             </StackPanel>
 
                                             <StackPanel Orientation="Vertical" Spacing="4">
                                                 <TextBlock Classes="label" Text="密码"/>
-                                                <TextBox Classes="param" Text="{Binding LoginPassword, Mode=TwoWay}"
+                                                <TextBox x:Name="LoginPasswordBox" Classes="param" Text="{Binding LoginPassword, Mode=TwoWay}"
                                                          PasswordChar="●" PlaceholderText="请输入密码"/>
                                             </StackPanel>
 
                                             <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,2,0,0"
                                                         HorizontalAlignment="Center">
-                                                <Button Content="登录" FontSize="11" FontWeight="SemiBold" Padding="16,5"
+                                                <Button x:Name="PageLoginButton" Content="登录" FontSize="11" FontWeight="SemiBold" Padding="16,5"
                                                         Background="{DynamicResource PrimaryBtnBg}" Foreground="White" BorderBrush="{DynamicResource PrimaryBtnBorder}" BorderThickness="1"
-                                                        CornerRadius="5" Command="{Binding LoginCommand}"/>
+                                                        CornerRadius="5" IsDefault="True" Command="{Binding LoginCommand}"/>
                                                 <Button x:Name="PageLogoutButton" Content="登出" FontSize="11" Padding="16,5"
                                                         Background="{DynamicResource BorderMain}" Foreground="{DynamicResource TextSecondary}" BorderBrush="{DynamicResource ControlBorderStrong}" BorderThickness="1"
                                                         CornerRadius="5" IsEnabled="{Binding IsLoggedIn}" Command="{Binding LogoutCommand}"/>
